@@ -1,0 +1,15 @@
+CERQUITA CONTROL CENTER — MEJORA DEL CENTRO DE CONEXIONES
+
+Incluye:
+- HTML completo para reemplazar index.html.
+- Instalador Node.js con comprobación estricta de carpeta y respaldo automático.
+- Estados de seguimiento manual por servicio y notas locales.
+- No guarda credenciales, tokens, claves API ni secretos.
+- No cambia workspace\cerquita ni el proyecto móvil.
+
+Instalación:
+1) Extrae los archivos de este ZIP directamente en:
+   C:\carpetaproyectos\Cerquita-Control-Center-inicial
+2) En la terminal integrada de VS Code, ejecuta:
+   node .\INSTALAR-CONEXIONES-MEJORADAS.js
+3) Al terminar, recarga el panel con Ctrl+F5.
