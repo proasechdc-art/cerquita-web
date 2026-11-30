@@ -1,0 +1,87 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cargar productos · Cerquita Domicilios</title>
+<style>
+:root{--n:#0B2A3D;--g:#1DB954;--bg:#F3F6F8;--t:#14212B;--m:#5B6B77;--l:#DCE4E9}*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--t)}
+header{background:var(--n);color:#fff;padding:16px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}header b{font-size:18px}header b i{color:var(--g);font-style:normal}.sp{flex:1}
+main{max-width:980px;margin:0 auto;padding:18px}.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0001}.card h2{margin:0 0 6px;font-size:17px}
+.m{color:var(--m);font-size:13px}.btn{border:0;border-radius:10px;background:var(--g);color:#fff;font:inherit;font-weight:700;padding:11px 18px;cursor:pointer}.btn.s{background:#E3EAEE;color:var(--t)}.btn:disabled{opacity:.5;cursor:default}
+input,select{font:inherit;font-size:16px;padding:10px;border:1px solid #9fb0bb;border-radius:8px;background:#fff;color:var(--t);max-width:100%}
+#login{max-width:340px;margin:10vh auto}#login input{width:100%;margin:6px 0}.err{color:#B3261E;min-height:20px;font-weight:600}.ok{color:#12803A;font-weight:700}
+.tw{overflow:auto;max-height:380px;border:1px solid var(--l);border-radius:10px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:6px 9px;border-bottom:1px solid var(--l);text-align:left;white-space:nowrap}th{position:sticky;top:0;background:#f7fafb}tr.bad td{background:#FDE2E2}td.r{text-align:right}
+.steps{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+</style></head><body>
+<div id="login" class="card"><h2>Cargar productos</h2><p class="m">Entra con la cuenta de tu comercio o de administrador.</p>
+<input id="em" type="email" placeholder="Correo" autocomplete="username"><input id="clave" type="text" placeholder="Contraseña" autocomplete="off" style="-webkit-text-security:disc;text-security:disc">
+<label class="m" style="display:block;margin:4px 0"><input type="checkbox" id="ver" style="width:auto;margin-right:6px">Mostrar contraseña</label>
+<button class="btn" id="go" style="width:100%;margin-top:6px">Entrar</button><div class="err" id="err"></div></div>
+<div id="app" hidden><header><b>Cerquita <i>Domicilios</i></b><span class="m" style="color:#c9d6de" id="who"></span><div class="sp"></div><button class="btn s" id="out">Salir</button></header>
+<main>
+<div class="card"><h2>1. Elige el comercio</h2><select id="tienda"></select> <span class="m" id="rol"></span></div>
+<div class="card"><h2>2. Descarga la plantilla</h2><p class="m">Es un Excel con las columnas de Cerquita. Llénalo con todos tus productos. El Excel que ya tengas también sirve si usa estos mismos títulos.</p><button class="btn s" id="plantilla">Descargar plantilla de Excel</button></div>
+<div class="card"><h2>3. Sube tu archivo</h2><input type="file" id="arch" accept=".xlsx,.xls,.csv"><p class="m">Primero verás una vista previa. Nada se guarda hasta que confirmes.</p><div id="prev"></div></div>
+<div class="card"><h2>4. Confirmar</h2><div class="steps"><button class="btn" id="cargar" disabled>Cargar productos</button><span id="res" class="m"></span></div><p class="m">Los productos con el mismo nombre se actualizan; los nuevos se agregan. No se borra ningún producto.</p></div>
+</main></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const URL_SB='https://rlaxqsuxemawtiizvicq.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsYXhxc3V4ZW1hd3RpaXp2aWNxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3NzI1MjIsImV4cCI6MjEwNjM0ODUyMn0.Ksk2OUtHzACWDOpl6FD26zmR-hnJfiPZCotQCGMpb0Y';const sb=supabase.createClient(URL_SB,KEY);
+const $=s=>document.querySelector(s);let filas=[];
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const MAP={nombre:'nombre',producto:'nombre',categoria:'categoria',descripcion:'descripcion',precio:'precio',valor:'precio',disponible:'disponible','disponible (si/no)':'disponible',imagen:'imagen','enlace de imagen':'imagen','foto':'imagen'};
+$('#clave').addEventListener('keydown',e=>{if(e.key==='Enter')$('#go').click()});
+$('#ver').addEventListener('change',e=>{const p=$('#clave').style;p.webkitTextSecurity=p.textSecurity=e.target.checked?'none':'disc'});
+$('#go').addEventListener('click',async()=>{$('#err').textContent='';const{error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#clave').value});if(error)return $('#err').textContent='Correo o contraseña incorrectos.';entrar()});
+$('#out').addEventListener('click',async()=>{await sb.auth.signOut();location.reload()});
+async function entrar(){
+ const{data:{session}}=await sb.auth.getSession();if(!session)return;
+ $('#login').hidden=true;$('#app').hidden=false;$('#who').textContent=session.user.email;
+ const{data:esAdmin}=await sb.rpc('is_admin');
+ let q=sb.from('stores').select('id,name').is('deleted_at',null).order('name');if(!esAdmin)q=q.eq('owner_id',session.user.id);
+ const{data:ts}=await q;$('#rol').textContent=esAdmin?'Eres administrador: puedes elegir cualquier comercio.':'';
+ $('#tienda').innerHTML='';(ts||[]).forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.name;$('#tienda').appendChild(o)});
+ if(!(ts||[]).length)$('#rol').textContent='Esta cuenta no tiene un comercio.';
+}
+$('#plantilla').addEventListener('click',()=>{
+ const wb=XLSX.utils.book_new();
+ const filas=[['Nombre','Categoría','Descripción','Precio','Disponible (Sí/No)','Enlace de imagen'],
+  ['Hamburguesa clásica','Hamburguesas','Carne de res, queso, lechuga y tomate',18000,'Sí',''],
+  ['Gaseosa 400 ml','Bebidas','Sabores surtidos',3500,'Sí','']];
+ const ws=XLSX.utils.aoa_to_sheet(filas);ws['!cols']=[{wch:28},{wch:18},{wch:40},{wch:10},{wch:18},{wch:36}];XLSX.utils.book_append_sheet(wb,ws,'Productos');
+ const ins=[['Cómo llenar la plantilla'],['Nombre: obligatorio. Si ya existe un producto con ese nombre, se actualiza.'],['Categoría: opcional (por ejemplo Bebidas, Postres). Agrupa tus productos en el menú.'],['Descripción: opcional, hasta 2 líneas se muestran al cliente.'],['Precio: obligatorio, solo números (por ejemplo 18000).'],['Disponible: Sí o No. Con No el producto aparece como Agotado.'],['Enlace de imagen: opcional, debe empezar por https://'],['Borra las dos filas de ejemplo antes de subir tu archivo.']];
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(ins),'Instrucciones');
+ XLSX.writeFile(wb,'plantilla-productos-cerquita.xlsx');
+});
+$('#arch').addEventListener('change',async e=>{
+ const f=e.target.files[0];filas=[];$('#cargar').disabled=true;$('#res').textContent='';$('#prev').innerHTML='';if(!f)return;
+ try{
+  const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const hoja=wb.Sheets['Productos']||wb.Sheets[wb.SheetNames[0]];
+  const crudo=XLSX.utils.sheet_to_json(hoja,{defval:''});
+  crudo.forEach((r,i)=>{const o={};Object.keys(r).forEach(k=>{const m=MAP[norm(k)];if(m)o[m]=String(r[k]).trim()});
+   if(!Object.keys(o).length)return;
+   const precio=parseInt(String(o.precio||'').replace(/[^0-9]/g,''),10);
+   const err=!o.nombre?'Falta el nombre':(isNaN(precio)?'Precio no válido':'');
+   filas.push({fila:i+2,nombre:o.nombre||'',categoria:o.categoria||'',descripcion:o.descripcion||'',precio:isNaN(precio)?'':precio,disponible:o.disponible||'',imagen:o.imagen||'',err});});
+  mostrar();
+ }catch(x){$('#prev').innerHTML='';const p=document.createElement('p');p.className='err';p.textContent='No pude leer ese archivo. Usa la plantilla de Cerquita.';$('#prev').appendChild(p)}
+});
+function mostrar(){
+ const ok=filas.filter(f=>!f.err).length,mal=filas.length-ok;const cab=['Fila','Nombre','Categoría','Descripción','Precio','Disponible','Estado'];
+ const t=document.createElement('table');t.innerHTML='<thead><tr>'+cab.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead>';const tb=document.createElement('tbody');
+ filas.forEach(f=>{const tr=document.createElement('tr');if(f.err)tr.className='bad';[f.fila,f.nombre,f.categoria,f.descripcion,f.precio,f.disponible,f.err||'Listo'].forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i===4)td.className='r';tr.appendChild(td)});tb.appendChild(tr)});
+ t.appendChild(tb);const w=document.createElement('div');w.className='tw';w.appendChild(t);
+ const r=document.createElement('p');r.className='m';r.textContent=ok+' productos listos para cargar'+(mal?' · '+mal+' con errores (no se cargarán)':'')+'.';
+ $('#prev').innerHTML='';$('#prev').appendChild(r);$('#prev').appendChild(w);$('#cargar').disabled=!ok;
+}
+$('#cargar').addEventListener('click',async()=>{
+ const buenos=filas.filter(f=>!f.err).map(f=>({nombre:f.nombre,categoria:f.categoria,descripcion:f.descripcion,precio:f.precio,disponible:f.disponible,imagen:f.imagen}));
+ if(!buenos.length||!$('#tienda').value)return;$('#cargar').disabled=true;$('#res').className='m';$('#res').textContent='Cargando…';
+ let n=0,a=0,e=0;
+ for(let i=0;i<buenos.length;i+=200){
+  const{data,error}=await sb.rpc('import_products',{p_store:$('#tienda').value,p_rows:buenos.slice(i,i+200)});
+  if(error){$('#res').className='err';$('#res').textContent='No se pudo cargar: '+error.message;$('#cargar').disabled=false;return}
+  n+=data.nuevos;a+=data.actualizados;e+=(data.errores||[]).length;
+ }
+ $('#res').className='ok';$('#res').textContent='Listo: '+n+' nuevos, '+a+' actualizados'+(e?', '+e+' con errores':'')+'.';
+});
+entrar();
+</script></body></html>
