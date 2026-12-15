@@ -42,6 +42,13 @@ table{border-collapse:collapse;width:100%;font-size:14px}th{color:var(--m);font-
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--n);color:#fff;border-radius:12px;padding:12px 18px;z-index:30;display:none}
 .empty{color:var(--m);font-size:13px;text-align:center;padding:14px 0}
 @media(max-width:900px){.mapw{grid-template-columns:1fr;height:auto}#map{height:380px}.k4{grid-template-columns:1fr 1fr}aside{position:static;width:auto;flex-direction:row;flex-wrap:wrap;gap:6px;padding:10px}aside h1,aside small{display:none}.sp,.me{display:none}.nav{margin:0;padding:8px 12px}main{margin-left:0}.kpis{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.pad{padding:12px}.top{padding:10px 12px}}
+.mapw.fs{position:fixed;inset:0;z-index:50;height:100vh;background:var(--bg);padding:12px;margin:0}.mapw:fullscreen{height:100vh;background:var(--bg);padding:12px}
+.mapc{position:relative;min-height:360px}.mapc #map{height:100%}.fsb{position:absolute;top:10px;right:10px;z-index:1000;background:#fff;border:1px solid var(--l);border-radius:10px;padding:8px 12px;font-weight:700;font-size:13px;box-shadow:0 1px 4px #0003}
+label{display:block;font-weight:700;font-size:12px;color:var(--m);margin:12px 0 4px}.fm input,.fm select{width:100%}
+.pr{border:1px solid var(--l);border-radius:12px;padding:14px;margin-bottom:10px;display:flex;align-items:center;gap:14px;background:#FAFCFB}.pr .i{flex:1}.pr .i b{font-size:16px}.pr .i div{color:var(--m);font-size:13px;margin-top:3px}
+.st{font-size:11px;font-weight:800;text-align:center;margin-top:3px}
+.hr{display:flex;align-items:center;gap:12px;border:1px solid var(--l);border-radius:10px;padding:8px 14px;margin-bottom:8px;background:#FAFCFB}.hr b{width:90px}.hr input[type=time]{width:150px}
+#pmap{height:240px;border-radius:10px;border:1px solid var(--l);z-index:1}
 </style></head><body>
 <div id="login"><h2 style="margin-bottom:2px">Panel del comercio</h2><p style="color:var(--m);margin-top:0">Cerquita Domicilios · entra con el mismo correo y clave de tu app</p>
 <input id="em" type="email" placeholder="Correo" autocomplete="username"><input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password">
@@ -54,8 +61,10 @@ table{border-collapse:collapse;width:100%;font-size:14px}th{color:var(--m);font-
 <button class="nav" data-v="productos">Productos</button>
 <button class="nav" data-v="ventas">Ventas</button>
 <button class="nav" data-v="conta">Contabilidad</button>
-<button class="nav" disabled>Horarios <em>Pronto</em></button>
-<button class="nav" disabled>Mi comercio <em>Pronto</em></button>
+<button class="nav" data-v="promos">Promociones</button>
+<button class="nav" data-v="tienda">Tienda virtual</button>
+<button class="nav" data-v="horarios">Horarios</button>
+<button class="nav" data-v="micomercio">Mi comercio</button>
 <div class="sp"></div><div class="me"><b id="sname"></b><span id="semail" style="color:#A0B9C8"></span><br><button class="btn s sm" id="out">Salir</button></div></aside>
 <main><div class="top"><h2 id="vt">Pedidos</h2><span id="topx"></span></div><div class="pad" id="view"></div></main></div>
 
@@ -69,6 +78,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th{color:var(--m);font-
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 const URL_SB='https://rlaxqsuxemawtiizvicq.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsYXhxc3V4ZW1hd3RpaXp2aWNxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3NzI1MjIsImV4cCI6MjEwNjM0ODUyMn0.Ksk2OUtHzACWDOpl6FD26zmR-hnJfiPZCotQCGMpb0Y';
 const sb=supabase.createClient(URL_SB,KEY);
@@ -101,7 +111,7 @@ async function arrancar(){
   poll=setInterval(cargarPedidos,30000);
 }
 document.querySelectorAll('.nav[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
-function go(v){if(map){map.remove();map=null}view=v;document.querySelectorAll('.nav[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('vt').textContent={pedidos:'Pedidos',mapa:'Mapa en vivo',productos:'Productos',ventas:'Ventas',conta:'Contabilidad'}[v];if(v==='conta')cargarConta();else pintar()}
+function go(v){if(map){map.remove();map=null}view=v;document.querySelectorAll('.nav[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('vt').textContent={pedidos:'Pedidos',mapa:'Mapa en vivo',productos:'Productos',ventas:'Ventas',conta:'Contabilidad',promos:'Promociones',tienda:'Tienda virtual',horarios:'Horarios',micomercio:'Mi comercio'}[v];$('topx').innerHTML='';if(v==='conta')cargarConta();else pintar()}
 
 // ---------- datos ----------
 async function cargarPedidos(){
@@ -118,13 +128,13 @@ async function cargarPedidos(){
   sig=s2;
 }
 async function cargarProductos(){const {data}=await sb.from('products').select('*').eq('store_id',store.id).order('name');prods=data||[];if(view==='productos')pintar()}
-function pintar(){({pedidos:pPedidos,mapa:pMapa,productos:pProductos,ventas:pVentas,conta:pConta})[view]()}
+function pintar(){({pedidos:pPedidos,mapa:pMapa,productos:pProductos,ventas:pVentas,conta:pConta,promos:pPromos,tienda:pTienda,horarios:pHorarios,micomercio:pMiComercio})[view]()}
 
 // ---------- pedidos ----------
 function pTopx(){
   $('topx').innerHTML='<button class="pill '+(sound?'on':'')+'" id="snd">'+(sound?'Sonido activado':'Activar sonido de pedidos')+'</button> <button class="pill '+(store.is_open?'on':'off')+'" id="opn">'+(store.is_open?'Abierto · recibiendo pedidos':'Cerrado · no recibes pedidos')+'</button>';
   $('snd').onclick=()=>{sound=!sound;if(sound){beep()}pTopx()};
-  $('opn').onclick=async()=>{const {data,error}=await sb.from('stores').update({is_open:!store.is_open}).eq('id',store.id).select().single();if(error)return toast(error.message);store=data;pTopx()};
+  $('opn').onclick=async()=>{const nuevo=!store.is_open;const upd=store.hours_enabled?{manual_pause:!nuevo,is_open:nuevo}:{is_open:nuevo};if(store.hours_enabled)toast(nuevo?'Reanudado: el horario automático volverá a controlar el estado.':'Pausado: no recibirás pedidos hasta que reanudes.');const {data,error}=await sb.from('stores').update(upd).eq('id',store.id).select().single();if(error)return toast(error.message);store=data;pTopx()};
 }
 const COLS=[['pending','Nuevos','#F26B21'],['preparing','Preparando','#1E6BFF'],['ready','Listos para recoger','#1DB954'],['on_way','En camino','#6C4BD6']];
 function pPedidos(){
@@ -208,11 +218,19 @@ const VEL={bicicleta:12,moto:25,carro:25};
 const VN={bicicleta:'Bicicleta',moto:'Moto',carro:'Carro grande'};
 function dist(a,b,c,d){const R=6371,r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b),h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 function mapaOrders(){return orders.filter(o=>o.status==='on_way')}
+function enFS(){return document.fullscreenElement===$('mapw')||($('mapw')&&$('mapw').classList.contains('fs'))}
+function refFS(){const b=$('fsb');if(b)b.textContent=enFS()?'Salir de pantalla completa':'Pantalla completa';if(map)setTimeout(()=>map.invalidateSize(),150)}
+function toggleFS(){const w=$('mapw');if(!w)return;
+  if(enFS()){if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});w.classList.remove('fs');refFS();return}
+  if(w.requestFullscreen){w.requestFullscreen().then(refFS).catch(()=>{w.classList.add('fs');refFS()})}else{w.classList.add('fs');refFS()}}
+document.addEventListener('fullscreenchange',refFS);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const w=$('mapw');if(w&&w.classList.contains('fs')){w.classList.remove('fs');refFS()}}});
 function pMapa(){
   $('topx').innerHTML='<button class="pill" id="sat">Satélite</button> <span class="pill on">En vivo</span>';
-  $('view').innerHTML='<div class="mapw mapo"><div id="map"></div><div id="mlist"></div></div>';
+  $('view').innerHTML='<div class="mapw mapo" id="mapw"><div class="mapc"><div id="map"></div><button class="fsb" id="fsb">Pantalla completa</button></div><div id="mlist"></div></div>';
+  $('fsb').onclick=toggleFS;
   const lat=store.lat||5.69,lng=store.lng||-76.65;
-  map=L.map('map').setView([lat,lng],14);layers=L.layerGroup().addTo(map);fit=true;sat=false;
+  map=L.map('map').setView([lat,lng],14);setTimeout(()=>map.invalidateSize(),100);layers=L.layerGroup().addTo(map);fit=true;sat=false;
   tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
   $('sat').onclick=()=>{sat=!sat;map.removeLayer(tiles);tiles=sat?L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri'}):L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});tiles.addTo(map);tiles.bringToBack();$('sat').textContent=sat?'Mapa':'Satélite'};
   actualizarMapa();
@@ -279,5 +297,117 @@ $('gsave').onclick=async()=>{
   $('gsave').disabled=false;if(error){$('gerr').textContent=error.message;return}
   contaMes=f.slice(0,7);$('gm').classList.remove('show');toast('Gasto guardado');cargarConta();
 };
+
+// ---------- promociones ----------
+let promos=[];
+async function pPromos(){
+  $('topx').innerHTML='';$('view').innerHTML='<div class="empty">Cargando…</div>';
+  const {data,error}=await sb.from('store_promotions').select('*').eq('store_id',store.id).order('created_at',{ascending:false});
+  if(error){$('view').innerHTML='<div class="card">No pude cargar tus promociones: '+esc(error.message)+'</div>';return}
+  promos=data||[];if(view!=='promos')return;
+  const est=p=>{const now=Date.now();if(!p.active)return['Pausada','#8A98A3'];if(p.ends_at&&new Date(p.ends_at)<now)return['Vencida','#8A98A3'];if(p.max_uses!=null&&p.uses>=p.max_uses)return['Agotada','#B3261E'];return['Activa','#14703A']};
+  const fe=d=>d?new Date(d).toLocaleDateString('es-CO',{timeZone:'America/Bogota',day:'numeric',month:'short',year:'numeric'}):'Sin fecha';
+  const lista=promos.map(p=>{const [e,c]=est(p);const des=p.discount_type==='percent'?p.value+'% de descuento'+(p.max_discount?' (tope '+money(p.max_discount)+')':''):money(p.value)+' de descuento';
+    return '<div class="pr"><div class="i"><b>'+esc(p.code)+'</b><div>'+esc(des)+'</div><div>'+(p.min_subtotal?'Mín. '+money(p.min_subtotal):'Sin mínimo')+' · '+p.uses+(p.max_uses!=null?' / '+p.max_uses:'')+' usos · Hasta '+fe(p.ends_at)+'</div></div><div><button class="sw '+(p.active?'on':'')+'" data-pa="'+p.id+'" data-v="'+(p.active?0:1)+'" title="Activar o pausar"></button><div class="st" style="color:'+c+'">'+e+'</div></div></div>'}).join('')||'<div class="empty">Aún no tienes promociones. Crea la primera con el formulario.</div>';
+  $('view').innerHTML='<div class="two"><div class="card"><h3 style="margin-top:0">Tus promociones</h3>'+lista+'<p class="m" style="color:var(--m);font-size:12px">El descuento lo asume tu comercio. El cliente escribe el código al pagar en la app.</p></div>'+
+  '<div class="card fm"><h3 style="margin-top:0">Nueva promoción</h3><label>Código (3 a 20 letras o números)</label><input id="qc" maxlength="20" placeholder="VERANO20" style="text-transform:uppercase"><label>Tipo</label><select id="qt"><option value="percent">Porcentaje %</option><option value="fixed">Valor fijo $</option></select><label id="qvl">Valor (1 a 100)</label><input id="qv" type="number" inputmode="numeric" min="1"><div id="qtopw"><label>Descuento máximo en pesos (opcional)</label><input id="qtop" type="number" inputmode="numeric" min="1"></div><label>Compra mínima en pesos (opcional)</label><input id="qm" type="number" inputmode="numeric" min="0"><label>Máximo de usos (vacío = sin límite)</label><input id="qu" type="number" inputmode="numeric" min="1"><label>Válida hasta</label><input id="qe" type="date"><div class="err" id="qerr"></div><button class="btn" id="qgo" style="width:100%;margin-top:6px">Crear promoción</button></div></div>';
+  const tp=()=>{const pc=$('qt').value==='percent';$('qvl').textContent=pc?'Valor (1 a 100)':'Valor en pesos';$('qtopw').style.display=pc?'block':'none'};$('qt').onchange=tp;tp();
+  const hoy=new Date(Date.now()-5*3600e3).toISOString().slice(0,10);$('qe').min=hoy;$('qe').value=new Date(Date.now()-5*3600e3+30*864e5).toISOString().slice(0,10);
+  document.querySelectorAll('[data-pa]').forEach(b=>b.onclick=async()=>{b.disabled=true;const {error}=await sb.rpc('store_set_promo_active',{p_promo:b.dataset.pa,p_active:b.dataset.v==='1'});if(error){toast(error.message);b.disabled=false;return}pPromos()});
+  $('qgo').onclick=async()=>{
+    const n=x=>{const v=parseInt($(x).value,10);return isNaN(v)?null:v};
+    const code=$('qc').value.trim().toUpperCase();$('qerr').textContent='';
+    if(!/^[A-Z0-9]{3,20}$/.test(code))return $('qerr').textContent='El código debe tener de 3 a 20 letras o números, sin espacios.';
+    const v=n('qv');if(!(v>=1)||($('qt').value==='percent'&&v>100))return $('qerr').textContent='Escribe un valor válido.';
+    if(!$('qe').value)return $('qerr').textContent='Elige la fecha de fin.';
+    $('qgo').disabled=true;
+    const {error}=await sb.rpc('store_create_promo',{p_store:store.id,p_code:code,p_type:$('qt').value,p_value:v,p_min:n('qm')||0,p_max_uses:n('qu'),p_ends:$('qe').value,p_max_discount:$('qt').value==='percent'?n('qtop'):null});
+    $('qgo').disabled=false;if(error)return $('qerr').textContent=error.message;
+    toast('Promoción creada');pPromos();
+  };
+}
+
+// ---------- tienda virtual ----------
+function urlTienda(){return new URL('tienda.html?c='+store.id,location.href).href}
+function qrCanvas(txt,px){const q=qrcode(0,'M');q.addData(txt);q.make();const n=q.getModuleCount(),m=4,cell=Math.floor(px/(n+m*2)),s=cell*(n+m*2),c=document.createElement('canvas');c.width=c.height=s;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,s,s);x.fillStyle='#000';for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+m)*cell,(r+m)*cell,cell,cell);return c}
+function copiar(txt,msg){const ok=()=>toast(msg||'Copiado');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(ok,()=>toast('No pude copiar; selecciónalo y copia a mano'));else{const a=document.createElement('textarea');a.value=txt;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){toast('No pude copiar')}a.remove()}}
+function pTienda(){
+  $('topx').innerHTML='';const u=urlTienda();
+  const txt='Ya puedes pedir a '+store.name+' por Cerquita Domicilios. Mira el menú y pide aquí: '+u;
+  $('view').innerHTML='<div class="two"><div class="card"><h3 style="margin-top:0">Tu tienda virtual</h3><p style="color:var(--m)">Es una página pública con tu menú y tus productos. Compártela en redes, en tu web o en tarjetas.</p><label>Enlace de tu tienda</label><input id="tu" readonly style="width:100%" value="'+esc(u)+'"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><button class="btn" id="tcp" style="grid-column:1/3">Copiar enlace</button><button class="btn" id="twa" style="background:#25D366">WhatsApp</button><button class="btn" id="tfb" style="background:#1877F2">Facebook</button><button class="btn s" id="tig">Instagram (copiar texto)</button><a class="btn s" href="'+esc(u)+'" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">Ver mi tienda</a></div><label>Texto listo para publicar</label><textarea id="ttx" readonly rows="4" style="width:100%;font:inherit;padding:10px;border:1px solid #9fb0bb;border-radius:8px">'+esc(txt)+'</textarea><button class="btn s sm" id="tct" style="margin-top:8px">Copiar texto</button></div><div class="card" style="text-align:center"><h3 style="margin-top:0">Código QR</h3><div id="qrbox"></div><p style="color:var(--m);font-size:13px">Para tu mostrador, volantes y tarjetas.</p><button class="btn" id="tqr">Descargar QR</button></div></div>';
+  $('tcp').onclick=()=>copiar(u,'Enlace copiado');$('tct').onclick=()=>copiar(txt,'Texto copiado');
+  $('twa').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank','noopener');
+  $('tfb').onclick=()=>window.open('https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(u),'_blank','noopener');
+  $('tig').onclick=()=>copiar(txt,'Texto copiado: pégalo en tu publicación, historia o biografía de Instagram');
+  try{const c=qrCanvas(u,360);c.style.cssText='width:100%;max-width:260px;border:1px solid var(--l);border-radius:10px';$('qrbox').appendChild(c);$('tqr').onclick=()=>{const a=document.createElement('a');a.href=qrCanvas(u,900).toDataURL('image/png');a.download='qr-'+(store.name||'tienda').replace(/[^a-z0-9]+/gi,'-')+'.png';a.click()}}
+  catch(e){$('qrbox').innerHTML='<img alt="QR" width="260" height="260" src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&data='+encodeURIComponent(u)+'">';$('tqr').onclick=()=>window.open('https://api.qrserver.com/v1/create-qr-code/?size=900x900&data='+encodeURIComponent(u),'_blank','noopener')}
+}
+
+// ---------- horarios ----------
+const DIAS=[[1,'Lunes'],[2,'Martes'],[3,'Miércoles'],[4,'Jueves'],[5,'Viernes'],[6,'Sábado'],[0,'Domingo']];
+let hrs={},esp=[],hen=false;
+async function pHorarios(){
+  $('topx').innerHTML='';$('view').innerHTML='<div class="empty">Cargando…</div>';
+  const [a,b]=await Promise.all([sb.from('store_hours').select('*').eq('store_id',store.id),sb.from('store_special_days').select('*').eq('store_id',store.id).gte('day',new Date(Date.now()-5*3600e3).toISOString().slice(0,10)).order('day')]);
+  if(a.error||b.error){$('view').innerHTML='<div class="card">No pude cargar los horarios: '+esc((a.error||b.error).message)+'</div>';return}
+  hrs={};DIAS.forEach(([d])=>hrs[d]={closed:d===0,open_time:'08:00',close_time:'18:00'});
+  (a.data||[]).forEach(r=>hrs[r.dow]={closed:r.closed,open_time:r.open_time.slice(0,5),close_time:r.close_time.slice(0,5)});esp=b.data||[];hen=!!store.hours_enabled;
+  if(view==='horarios')rHorarios();
+}
+function leerH(){document.querySelectorAll('[data-ho]').forEach(i=>hrs[i.dataset.ho].open_time=i.value);document.querySelectorAll('[data-hc]').forEach(i=>hrs[i.dataset.hc].close_time=i.value)}
+function rHorarios(){
+  const fd=s=>new Date(s+'T12:00:00').toLocaleDateString('es-CO',{weekday:'short',day:'numeric',month:'short'});
+  $('view').innerHTML='<div class="two"><div class="card"><h3 style="margin-top:0">Horario de atención</h3><div style="display:flex;align-items:center;gap:12px;margin-bottom:14px"><button class="sw '+(hen?'on':'')+'" id="hen"></button><span><b>Abrir y cerrar automáticamente según este horario</b><br><span style="color:var(--m);font-size:13px">Apagado: tú abres y cierras a mano con el botón de Pedidos. Fuera de horario apareces cerrado y no recibes pedidos.</span></span></div>'+
+  DIAS.map(([d,n])=>'<div class="hr"><b>'+n+'</b><button class="sw '+(hrs[d].closed?'':'on')+'" data-hd="'+d+'"></button>'+(hrs[d].closed?'<span style="color:var(--m)">Cerrado todo el día</span>':'<input type="time" data-ho="'+d+'" value="'+hrs[d].open_time+'"> <span>a</span> <input type="time" data-hc="'+d+'" value="'+hrs[d].close_time+'">')+'</div>').join('')+'<div class="err" id="herr"></div><button class="btn" id="hsave">Guardar horario</button></div>'+
+  '<div><div class="card"><h3 style="margin-top:0">Control manual</h3><div style="display:flex;align-items:center;gap:12px"><button class="sw '+(store.manual_pause?'on':'')+'" id="hpa"></button><span><b>Pausar pedidos ahora</b><br><span style="color:var(--m);font-size:13px">Cierra tu comercio hasta que lo reanudes.</span></span></div></div>'+
+  '<div class="card fm"><h3 style="margin-top:0">Festivo o día especial</h3><label>Fecha</label><input type="date" id="sd"><label>Qué pasa ese día</label><select id="st2"><option value="c">Cerrado todo el día</option><option value="h">Abro en un horario distinto</option></select><div id="shw" style="display:none"><label>Abre</label><input type="time" id="so" value="09:00"><label>Cierra</label><input type="time" id="sc" value="14:00"></div><button class="btn s" id="sadd" style="width:100%;margin-top:10px">Agregar día especial</button>'+
+  (esp.length?'<div style="margin-top:12px">'+esp.map(s=>'<div class="row"><span>'+fd(s.day)+' · '+(s.closed?'Cerrado':s.open_time.slice(0,5)+' a '+s.close_time.slice(0,5))+'</span><button class="btn r sm" data-sx="'+s.id+'">Quitar</button></div>').join('')+'</div>':'')+'</div></div></div>';
+  $('sd').min=new Date(Date.now()-5*3600e3).toISOString().slice(0,10);
+  $('hen').onclick=()=>{hen=!hen;$('hen').classList.toggle('on',hen)};
+  document.querySelectorAll('[data-hd]').forEach(b=>b.onclick=()=>{leerH();hrs[b.dataset.hd].closed=!hrs[b.dataset.hd].closed;rHorarios()});
+  $('st2').onchange=()=>$('shw').style.display=$('st2').value==='h'?'block':'none';
+  $('hsave').onclick=async()=>{leerH();$('herr').textContent='';
+    for(const [d,n] of DIAS){const h=hrs[d];if(!h.closed&&(!h.open_time||!h.close_time||h.close_time<=h.open_time))return $('herr').textContent=n+': la hora de cierre debe ser después de la de apertura.'}
+    $('hsave').disabled=true;
+    const rows=DIAS.map(([d])=>({store_id:store.id,dow:d,closed:hrs[d].closed,open_time:hrs[d].open_time,close_time:hrs[d].close_time}));
+    let r=await sb.from('store_hours').upsert(rows,{onConflict:'store_id,dow'});
+    if(!r.error){r=await sb.from('stores').update({hours_enabled:hen}).eq('id',store.id).select().single();if(!r.error)store=r.data}
+    $('hsave').disabled=false;if(r.error)return $('herr').textContent=r.error.message;toast('Horario guardado'+(store.hours_enabled?'. Se aplica en menos de 1 minuto.':''));
+  };
+  $('hpa').onclick=async()=>{const p=!store.manual_pause;const {data,error}=await sb.from('stores').update(p?{manual_pause:true,is_open:false}:{manual_pause:false,is_open:store.hours_enabled?store.is_open:true}).eq('id',store.id).select().single();if(error)return toast(error.message);store=data;toast(p?'Pedidos pausados':'Pedidos reanudados');rHorarios()};
+  $('sadd').onclick=async()=>{if(!$('sd').value)return toast('Elige la fecha');const c=$('st2').value==='c';if(!c&&$('sc').value<=$('so').value)return toast('La hora de cierre debe ser después de la de apertura');
+    const {error}=await sb.from('store_special_days').upsert({store_id:store.id,day:$('sd').value,closed:c,open_time:c?null:$('so').value,close_time:c?null:$('sc').value},{onConflict:'store_id,day'});if(error)return toast(error.message);toast('Día especial guardado');pHorarios()};
+  document.querySelectorAll('[data-sx]').forEach(b=>b.onclick=async()=>{const {error}=await sb.from('store_special_days').delete().eq('id',b.dataset.sx);if(error)return toast(error.message);pHorarios()});
+}
+
+// ---------- mi comercio ----------
+const CATS=[['restaurantes','Restaurantes'],['supermercados','Supermercados'],['farmacias','Farmacias'],['mascotas','Mascotas'],['belleza','Belleza'],['papelerias','Papelería']];
+let pmap=null,pmk=null,plat=null,plng=null,pfoto=null;
+function pMiComercio(){
+  $('topx').innerHTML='';plat=store.lat;plng=store.lng;pfoto=null;
+  const cats=CATS.some(c=>c[0]===store.category)||!store.category?CATS:CATS.concat([[store.category,store.category]]);
+  $('view').innerHTML='<div class="two"><div class="card fm"><h3 style="margin-top:0">Datos del comercio</h3>'+(store.image_url?'<img class="th" style="width:80px;height:80px" src="'+esc(store.image_url)+'" alt="">':'')+'<label>Cambiar foto o logo</label><input id="mf" type="file" accept="image/*"><label>Nombre del comercio</label><input id="mn" maxlength="80" value="'+esc(store.name)+'"><label>Categoría</label><select id="mc">'+cats.map(c=>'<option value="'+esc(c[0])+'"'+(c[0]===store.category?' selected':'')+'>'+esc(c[1])+'</option>').join('')+'</select><label>Dirección</label><input id="ma" maxlength="160" value="'+esc(store.address||'')+'"><label>Teléfono / WhatsApp</label><input id="mp" type="tel" maxlength="20" value="'+esc(store.phone||'')+'"><label>Descripción corta</label><input id="md" maxlength="140" value="'+esc(store.description||'')+'"><div class="err" id="merr"></div><button class="btn" id="msave">Guardar cambios</button></div>'+
+  '<div><div class="card"><h3 style="margin-top:0">Ubicación en el mapa</h3><div id="pmap"></div><p style="color:var(--m);font-size:12px">Toca el mapa o arrastra el pin para corregir tu punto de recogida. Se guarda con el botón de la izquierda.</p></div>'+
+  '<div class="card"><h3 style="margin-top:0">Cuenta</h3><div class="row"><span>Correo</span><b>'+esc(me.email)+'</b></div><label>Nueva contraseña (mínimo 8 caracteres)</label><input id="mpw" type="password" autocomplete="new-password" style="width:100%"><div class="err" id="mpe"></div><button class="btn s" id="mpb">Cambiar contraseña</button></div></div></div>';
+  const la=plat!=null?plat:5.69,ln=plng!=null?plng:-76.65;
+  pmap=L.map('pmap').setView([la,ln],plat!=null?16:13);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(pmap);
+  const ico=L.divIcon({className:'',html:'<div class="mk sq" style="background:#F26B21;width:30px;height:30px">T</div>',iconSize:[30,30],iconAnchor:[15,15]});
+  const poner=(a,b)=>{plat=a;plng=b;if(pmk)pmk.setLatLng([a,b]);else{pmk=L.marker([a,b],{icon:ico,draggable:true}).addTo(pmap);pmk.on('dragend',()=>{const p=pmk.getLatLng();plat=p.lat;plng=p.lng})}};
+  pmk=null;if(plat!=null)poner(plat,plng);pmap.on('click',e=>poner(e.latlng.lat,e.latlng.lng));setTimeout(()=>pmap.invalidateSize(),100);
+  $('mf').onchange=()=>{pfoto=$('mf').files[0]||null};
+  $('msave').onclick=async()=>{
+    const n=$('mn').value.trim();$('merr').textContent='';if(n.length<2)return $('merr').textContent='Escribe el nombre del comercio.';
+    $('msave').disabled=true;
+    try{let url=store.image_url;
+      if(pfoto){const blob=await reducir(pfoto);const path=me.id+'/logo-'+store.id+'-'+Date.now()+'.jpg';const up=await sb.storage.from('fotos').upload(path,blob,{contentType:'image/jpeg'});if(up.error)throw up.error;url=sb.storage.from('fotos').getPublicUrl(path).data.publicUrl}
+      const {data,error}=await sb.from('stores').update({name:n,category:$('mc').value,address:$('ma').value.trim()||null,phone:$('mp').value.trim()||null,description:$('md').value.trim()||null,image_url:url,lat:plat,lng:plng}).eq('id',store.id).select().single();
+      if(error)throw error;store=data;$('sname').textContent=store.name;toast('Cambios guardados');pMiComercio();
+    }catch(e){$('merr').textContent=e.message||String(e)}
+    $('msave').disabled=false;
+  };
+  $('mpb').onclick=async()=>{const v=$('mpw').value;$('mpe').textContent='';if(v.length<8)return $('mpe').textContent='La contraseña debe tener mínimo 8 caracteres.';
+    const {error}=await sb.auth.updateUser({password:v});if(error)return $('mpe').textContent=error.message;$('mpw').value='';toast('Contraseña actualizada')};
+}
+
 arrancar();
 </script></body></html>

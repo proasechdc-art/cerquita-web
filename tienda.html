@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tienda · Cerquita Domicilios</title>
+<style>
+:root{--n:#0B3D3A;--g:#1DB954;--bg:#F3F6F8;--t:#14212B;--m:#5B6B77;--l:#DCE4E9}*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--t)}
+.wrap{max-width:980px;margin:0 auto;background:#fff;min-height:100vh;box-shadow:0 0 20px #0001}
+.hd{background:var(--n);color:#fff;padding:26px 22px;display:flex;gap:16px;align-items:center}
+.lg{width:84px;height:84px;border-radius:16px;background:#fff;object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800;color:var(--g)}
+.hd h1{margin:0;font-size:24px}.hd p{margin:4px 0;color:#BFE0D6;font-size:14px}
+.bd{display:inline-block;border-radius:12px;padding:3px 11px;font-size:12px;font-weight:800;color:#fff}.on{background:#1E9650}.off{background:#B3261E}
+.in{padding:16px 22px}.m{color:var(--m);font-size:13px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.chip{border:0;border-radius:16px;padding:8px 15px;font:inherit;font-weight:700;font-size:13px;background:#EEF2F4;color:var(--t);cursor:pointer}.chip.on{background:var(--g);color:#fff}
+input.q{width:100%;padding:11px;border:1px solid #9fb0bb;border-radius:10px;font:inherit}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;padding:0 22px 26px}
+.p{border:1px solid var(--l);border-radius:14px;overflow:hidden;background:#FAFCFB;display:flex;flex-direction:column}
+.p .im{height:130px;background:#E3EBE7;object-fit:cover;width:100%}.p .b{padding:11px;display:flex;flex-direction:column;gap:4px;flex:1}.p b{font-size:14px}.p .pr{color:#14703A;font-weight:800;font-size:16px}.p .d{color:var(--m);font-size:12px;flex:1}
+.btn{border:0;border-radius:10px;background:#0B2A3D;color:#fff;font:inherit;font-weight:700;padding:10px;cursor:pointer;text-align:center;text-decoration:none;display:block}.btn.w{background:#25D366}.btn[disabled]{background:#C5CED4;cursor:default}
+.cat{padding:6px 22px 0;font-weight:800;font-size:17px}
+.modal{position:fixed;inset:0;background:#000A;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}.modal.show{display:flex}.mb{background:#fff;border-radius:16px;padding:22px;max-width:380px;width:100%}.mb h3{margin-top:0}
+.ft{text-align:center;color:var(--m);font-size:12px;padding:16px 22px 26px}
+.err{padding:60px 22px;text-align:center;color:var(--m)}
+</style></head><body><div class="wrap" id="root"><div class="err">Cargando tienda…</div></div>
+<div class="modal" id="md"><div class="mb"><h3>Pide en la app Cerquita</h3><p id="mtx"></p><a id="mwa" class="btn w" style="display:none;margin-bottom:8px" target="_blank" rel="noopener">Pedir por WhatsApp</a><button class="btn" id="mok">Entendido</button></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const URL_SB='https://rlaxqsuxemawtiizvicq.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsYXhxc3V4ZW1hd3RpaXp2aWNxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3NzI1MjIsImV4cCI6MjEwNjM0ODUyMn0.Ksk2OUtHzACWDOpl6FD26zmR-hnJfiPZCotQCGMpb0Y';
+const sb=supabase.createClient(URL_SB,KEY);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-CO');
+const okUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
+const CAT={restaurantes:'Restaurantes',supermercados:'Supermercados',farmacias:'Farmacias',mascotas:'Mascotas',belleza:'Belleza',papelerias:'Papelería'};
+let D=null,cat='Todo',q='';
+function hoyTxt(){if(!D.horario||!D.horario.length)return '';const dow=new Date(Date.now()-5*3600e3).getUTCDay();const h=D.horario.find(x=>x.dow===dow);if(!h)return '';return h.cerrado?'Hoy cerrado':'Hoy: '+h.abre.slice(0,5)+' a '+h.cierra.slice(0,5)}
+function waNum(t){const d=String(t||'').replace(/\D/g,'');return d.length===10?'57'+d:d.length>=11?d:''}
+function pintar(){
+  const prods=(D.productos||[]).filter(p=>(cat==='Todo'||(p.categoria||'Otros')===cat)&&(!q||(p.nombre||'').toLowerCase().includes(q)));
+  const cats=['Todo',...new Set((D.productos||[]).map(p=>p.categoria||'Otros'))];
+  $('lst').innerHTML=prods.map((p,i)=>'<div class="p">'+(okUrl(p.imagen)?'<img class="im" loading="lazy" src="'+esc(okUrl(p.imagen))+'" alt="">':'<div class="im"></div>')+'<div class="b"><b>'+esc(p.nombre)+'</b><div class="d">'+esc(p.descripcion||'')+'</div><div class="pr">'+money(p.precio)+'</div>'+(p.disponible===false?'<button class="btn" disabled>Agotado</button>':'<button class="btn" data-i="'+i+'">Pedir en la app</button>')+'</div></div>').join('')||'<div class="m" style="grid-column:1/-1;text-align:center;padding:20px">No hay productos para mostrar.</div>';
+  $('cs').innerHTML=cats.map(c=>'<button class="chip'+(c===cat?' on':'')+'" data-c="'+esc(c)+'">'+esc(c)+'</button>').join('');
+  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cat=b.dataset.c;pintar()});
+  document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>pedir(prods[+b.dataset.i]));
+}
+function pedir(p){
+  $('mtx').innerHTML='Abre la app <b>Cerquita Domicilios</b>, busca <b>'+esc(D.nombre)+'</b> y pide <b>'+esc(p.nombre)+'</b> ('+money(p.precio)+'). Pagas y sigues tu pedido desde la app.';
+  const n=waNum(D.telefono),w=$('mwa');if(n){w.style.display='block';w.href='https://wa.me/'+n+'?text='+encodeURIComponent('Hola, quiero pedir: '+p.nombre)}else w.style.display='none';
+  $('md').classList.add('show');
+}
+$('mok').onclick=()=>$('md').classList.remove('show');
+(async()=>{
+  const id=new URLSearchParams(location.search).get('c');
+  if(!/^[0-9a-f-]{36}$/i.test(id||'')){$('root').innerHTML='<div class="err">Este enlace de tienda no es válido.</div>';return}
+  const {data,error}=await sb.rpc('public_store',{p_store:id});
+  if(error||!data){$('root').innerHTML='<div class="err">No encontramos esta tienda.</div>';return}
+  D=data;document.title=D.nombre+' · Cerquita Domicilios';
+  const ini=esc((D.nombre||'?').trim().charAt(0).toUpperCase());
+  $('root').innerHTML='<div class="hd">'+(okUrl(D.imagen)?'<img class="lg" src="'+esc(okUrl(D.imagen))+'" alt="">':'<div class="lg">'+ini+'</div>')+'<div><h1>'+esc(D.nombre)+'</h1><p>'+esc(CAT[D.categoria]||D.categoria||'')+(D.direccion?' · '+esc(D.direccion):'')+'</p>'+(D.descripcion?'<p>'+esc(D.descripcion)+'</p>':'')+'<span class="bd '+(D.abierto?'on':'off')+'">'+(D.abierto?'Abierto':'Cerrado ahora')+'</span> <span style="font-size:13px;color:#BFE0D6">'+esc(hoyTxt())+'</span></div></div><div class="in"><input class="q" id="qs" placeholder="Buscar en el menú…"><div class="chips" id="cs"></div></div><div class="grid" id="lst"></div><div class="ft">Pedidos con Cerquita Domicilios</div>';
+  $('qs').oninput=e=>{q=e.target.value.trim().toLowerCase();pintar()};pintar();
+})();
+</script></body></html>
