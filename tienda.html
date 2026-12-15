@@ -20,7 +20,7 @@ input.q{width:100%;padding:11px;border:1px solid #9fb0bb;border-radius:10px;font
 .ft{text-align:center;color:var(--m);font-size:12px;padding:16px 22px 26px}
 .err{padding:60px 22px;text-align:center;color:var(--m)}
 </style></head><body><div class="wrap" id="root"><div class="err">Cargando tienda…</div></div>
-<div class="modal" id="md"><div class="mb"><h3>Pide en la app Cerquita</h3><p id="mtx"></p><a id="mwa" class="btn w" style="display:none;margin-bottom:8px" target="_blank" rel="noopener">Pedir por WhatsApp</a><button class="btn" id="mok">Entendido</button></div></div>
+<div class="modal" id="md"><div class="mb"><h3>Pide en la app Cerquita</h3><p id="mtx"></p><a class="btn" style="background:#1DB954;margin-bottom:8px" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=com.proasech.cerquita">Descargar la app (Google Play)</a><a id="mwa" class="btn w" style="display:none;margin-bottom:8px" target="_blank" rel="noopener">Pedir por WhatsApp</a><button class="btn" id="mok">Entendido</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const URL_SB='https://rlaxqsuxemawtiizvicq.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsYXhxc3V4ZW1hd3RpaXp2aWNxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3NzI1MjIsImV4cCI6MjEwNjM0ODUyMn0.Ksk2OUtHzACWDOpl6FD26zmR-hnJfiPZCotQCGMpb0Y';
@@ -54,7 +54,7 @@ $('mok').onclick=()=>$('md').classList.remove('show');
   if(error||!data){$('root').innerHTML='<div class="err">No encontramos esta tienda.</div>';return}
   D=data;document.title=D.nombre+' · Cerquita Domicilios';
   const ini=esc((D.nombre||'?').trim().charAt(0).toUpperCase());
-  $('root').innerHTML='<div class="hd">'+(okUrl(D.imagen)?'<img class="lg" src="'+esc(okUrl(D.imagen))+'" alt="">':'<div class="lg">'+ini+'</div>')+'<div><h1>'+esc(D.nombre)+'</h1><p>'+esc(CAT[D.categoria]||D.categoria||'')+(D.direccion?' · '+esc(D.direccion):'')+'</p>'+(D.descripcion?'<p>'+esc(D.descripcion)+'</p>':'')+'<span class="bd '+(D.abierto?'on':'off')+'">'+(D.abierto?'Abierto':'Cerrado ahora')+'</span> <span style="font-size:13px;color:#BFE0D6">'+esc(hoyTxt())+'</span></div></div><div class="in"><input class="q" id="qs" placeholder="Buscar en el menú…"><div class="chips" id="cs"></div></div><div class="grid" id="lst"></div><div class="ft">Pedidos con Cerquita Domicilios</div>';
+  $('root').innerHTML='<div class="hd">'+(okUrl(D.imagen)?'<img class="lg" src="'+esc(okUrl(D.imagen))+'" alt="">':'<div class="lg">'+ini+'</div>')+'<div><h1>'+esc(D.nombre)+'</h1><p>'+esc(CAT[D.categoria]||D.categoria||'')+(D.direccion?' · '+esc(D.direccion):'')+'</p>'+(D.descripcion?'<p>'+esc(D.descripcion)+'</p>':'')+'<span class="bd '+(D.abierto?'on':'off')+'">'+(D.abierto?'Abierto':'Cerrado ahora')+'</span> <span style="font-size:13px;color:#BFE0D6">'+esc(hoyTxt())+'</span></div></div><div class="in"><input class="q" id="qs" placeholder="Buscar en el menú…"><div class="chips" id="cs"></div></div><div class="grid" id="lst"></div><div class="ft">Pedidos con Cerquita Domicilios · <a href="https://play.google.com/store/apps/details?id=com.proasech.cerquita" target="_blank" rel="noopener">Descargar la app</a></div>';
   $('qs').oninput=e=>{q=e.target.value.trim().toLowerCase();pintar()};pintar();
 })();
 </script></body></html>
