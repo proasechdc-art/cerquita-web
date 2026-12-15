@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Panel del comercio · Cerquita Domicilios</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--n:#0B2A3D;--g:#1DB954;--bg:#F3F6F8;--t:#14212B;--m:#5B6B77;--l:#DCE4E9;--o:#F26B21;--b:#1E6BFF;--r:#D32F2F}*{box-sizing:border-box}
 body{margin:0;font:15px/1.45 system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--t)}
@@ -31,9 +32,16 @@ table{border-collapse:collapse;width:100%;font-size:14px}th{color:var(--m);font-
 .bars{display:flex;align-items:flex-end;gap:8px;height:200px;padding-top:10px}.bars div{flex:1;background:#9BD8B4;border-radius:5px 5px 0 0;position:relative;min-height:3px}.bars div:last-child{background:var(--g)}.bars div span{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-size:10px;color:var(--m)}
 .two{display:grid;grid-template-columns:2fr 1fr;gap:14px}
 .modal{position:fixed;inset:0;background:#000A;display:none;align-items:center;justify-content:center;z-index:20;padding:16px}.modal.show{display:flex}.mb{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:420px;max-height:92vh;overflow:auto}.mb label{display:block;font-weight:700;margin:10px 0 4px;font-size:13px}.mb input{width:100%}
+.mapw{display:grid;grid-template-columns:1fr 330px;gap:14px;height:calc(100vh - 128px);min-height:420px}#map{border-radius:14px;border:1px solid var(--l);min-height:360px;z-index:1}#mlist{overflow:auto}
+.mk{display:flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font-weight:800;font-size:12px;border:3px solid #fff;box-shadow:0 1px 4px #0006}.mk.sq{border-radius:8px}.mk.c{background:#fff;border-width:4px}
+.oc.sel{box-shadow:0 0 0 3px var(--g)}.oc{cursor:default}.mapo .oc{cursor:pointer}
+.row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #EEF2F4;font-size:14px}.row.b{font-weight:800}.row.g b{color:#14703A}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.chip{border:1px solid var(--l);background:#fff;border-radius:16px;padding:7px 14px;font-weight:700;font-size:13px}.chip.on{background:var(--g);border-color:var(--g);color:#fff}
+.k4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}
+@media print{aside,.top button,.top .pill,.chips,.noprint{display:none!important}main{margin:0}.top{position:static}body{background:#fff}}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--n);color:#fff;border-radius:12px;padding:12px 18px;z-index:30;display:none}
 .empty{color:var(--m);font-size:13px;text-align:center;padding:14px 0}
-@media(max-width:900px){aside{position:static;width:auto;flex-direction:row;flex-wrap:wrap;gap:6px;padding:10px}aside h1,aside small{display:none}.sp,.me{display:none}.nav{margin:0;padding:8px 12px}main{margin-left:0}.kpis{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.pad{padding:12px}.top{padding:10px 12px}}
+@media(max-width:900px){.mapw{grid-template-columns:1fr;height:auto}#map{height:380px}.k4{grid-template-columns:1fr 1fr}aside{position:static;width:auto;flex-direction:row;flex-wrap:wrap;gap:6px;padding:10px}aside h1,aside small{display:none}.sp,.me{display:none}.nav{margin:0;padding:8px 12px}main{margin-left:0}.kpis{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.pad{padding:12px}.top{padding:10px 12px}}
 </style></head><body>
 <div id="login"><h2 style="margin-bottom:2px">Panel del comercio</h2><p style="color:var(--m);margin-top:0">Cerquita Domicilios · entra con el mismo correo y clave de tu app</p>
 <input id="em" type="email" placeholder="Correo" autocomplete="username"><input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password">
@@ -42,10 +50,10 @@ table{border-collapse:collapse;width:100%;font-size:14px}th{color:var(--m);font-
 <div id="app">
 <aside><h1>CERQUITA</h1><small>Panel del comercio</small>
 <button class="nav on" data-v="pedidos">Pedidos <em id="npend" style="display:none"></em></button>
-<button class="nav" disabled>Mapa en vivo <em>Pronto</em></button>
+<button class="nav" data-v="mapa">Mapa en vivo</button>
 <button class="nav" data-v="productos">Productos</button>
 <button class="nav" data-v="ventas">Ventas</button>
-<button class="nav" disabled>Contabilidad <em>Pronto</em></button>
+<button class="nav" data-v="conta">Contabilidad</button>
 <button class="nav" disabled>Horarios <em>Pronto</em></button>
 <button class="nav" disabled>Mi comercio <em>Pronto</em></button>
 <div class="sp"></div><div class="me"><b id="sname"></b><span id="semail" style="color:#A0B9C8"></span><br><button class="btn s sm" id="out">Salir</button></div></aside>
@@ -54,9 +62,13 @@ table{border-collapse:collapse;width:100%;font-size:14px}th{color:var(--m);font-
 <div class="modal" id="pm"><div class="mb"><h3 id="pmt" style="margin-top:0">Producto</h3>
 <label>Nombre</label><input id="pn"><label>Precio (pesos)</label><input id="pp" type="number" inputmode="numeric" min="0"><label>Categoría (opcional)</label><input id="pc"><label>Foto (opcional)</label><input id="pf" type="file" accept="image/*">
 <div class="err" id="perr"></div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn s" id="pcan" style="flex:1">Cancelar</button><button class="btn" id="psave" style="flex:1">Guardar</button></div></div></div>
+<div class="modal" id="gm"><div class="mb"><h3 style="margin-top:0">Registrar un gasto</h3>
+<label>Fecha</label><input id="gf" type="date"><label>Concepto</label><input id="gc" placeholder="Ej: Arriendo del local"><label>Categoría</label><select id="gk" style="width:100%"><option>Arriendo</option><option>Nómina</option><option>Servicios</option><option>Compras e inventario</option><option>Transporte</option><option>Impuestos</option><option>Otros</option></select><label>Valor (pesos)</label><input id="gv" type="number" inputmode="numeric" min="1">
+<div class="err" id="gerr"></div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn s" id="gcan" style="flex:1">Cancelar</button><button class="btn" id="gsave" style="flex:1">Guardar</button></div></div></div>
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const URL_SB='https://rlaxqsuxemawtiizvicq.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsYXhxc3V4ZW1hd3RpaXp2aWNxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3NzI1MjIsImV4cCI6MjEwNjM0ODUyMn0.Ksk2OUtHzACWDOpl6FD26zmR-hnJfiPZCotQCGMpb0Y';
 const sb=supabase.createClient(URL_SB,KEY);
@@ -64,7 +76,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-CO');
 const ago=d=>{const m=Math.max(0,Math.round((Date.now()-new Date(d))/60000));return m<1?'ahora':m<60?'hace '+m+' min':m<1440?'hace '+Math.round(m/60)+' h':'hace '+Math.round(m/1440)+' d'};
-let me=null,store=null,orders=[],prods=[],view='pedidos',sound=false,ctx=null,editing=null,knownPend=null,chan=null,poll=null;
+let map=null,layers=null,tiles=null,sat=false,selO=null,courInfo={},fit=true,sig='',gastos=[],liqs=[],contaMes='',me=null,store=null,orders=[],prods=[],view='pedidos',sound=false,ctx=null,editing=null,knownPend=null,chan=null,poll=null;
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
 function beep(){if(!sound)return;try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(t=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(ctx.destination);o.start(ctx.currentTime+t);o.stop(ctx.currentTime+t+.2)})}catch(e){}}
 
@@ -89,11 +101,11 @@ async function arrancar(){
   poll=setInterval(cargarPedidos,30000);
 }
 document.querySelectorAll('.nav[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
-function go(v){view=v;document.querySelectorAll('.nav[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('vt').textContent={pedidos:'Pedidos',productos:'Productos',ventas:'Ventas'}[v];pintar()}
+function go(v){if(map){map.remove();map=null}view=v;document.querySelectorAll('.nav[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('vt').textContent={pedidos:'Pedidos',mapa:'Mapa en vivo',productos:'Productos',ventas:'Ventas',conta:'Contabilidad'}[v];if(v==='conta')cargarConta();else pintar()}
 
 // ---------- datos ----------
 async function cargarPedidos(){
-  const {data,error}=await sb.from('orders').select('id,created_at,status,items,subtotal,total,merchant_amount,commission_amount,discount_amount,payment_method,address,barrio,delivery_type,dest_municipio,delivered_at,courier_id').eq('store_id',store.id).order('created_at',{ascending:false}).limit(3000);
+  const {data,error}=await sb.from('orders').select('id,created_at,status,items,subtotal,total,merchant_amount,commission_amount,discount_amount,payment_method,address,barrio,delivery_type,dest_municipio,delivered_at,courier_id,courier_lat,courier_lng,dest_lat,dest_lng').eq('store_id',store.id).order('created_at',{ascending:false}).limit(3000);
   if(error){toast('No pude cargar los pedidos: '+error.message);return}
   orders=data||[];
   const pend=orders.filter(o=>o.status==='pending').map(o=>o.id);
@@ -101,10 +113,12 @@ async function cargarPedidos(){
   knownPend=pend;
   const n=$('npend');n.style.display=pend.length?'inline':'none';n.textContent=pend.length;n.style.background='#F26B21';
   document.title=(pend.length?'('+pend.length+') ':'')+'Panel del comercio · Cerquita';
-  if(view==='pedidos'||view==='ventas')pintar();
+  const s2=orders.map(o=>o.id+o.status).join();
+  if(view==='mapa')pintar();else if((view==='pedidos'||view==='ventas'||view==='conta')&&s2!==sig)pintar();
+  sig=s2;
 }
 async function cargarProductos(){const {data}=await sb.from('products').select('*').eq('store_id',store.id).order('name');prods=data||[];if(view==='productos')pintar()}
-function pintar(){({pedidos:pPedidos,productos:pProductos,ventas:pVentas})[view]()}
+function pintar(){({pedidos:pPedidos,mapa:pMapa,productos:pProductos,ventas:pVentas,conta:pConta})[view]()}
 
 // ---------- pedidos ----------
 function pTopx(){
@@ -188,5 +202,82 @@ function pVentas(){
     const csv='﻿'+rows.map(r=>r.map(v=>'"'+String(v==null?'':v).replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"').join(';')).join('\n');
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='ventas-'+store.name.replace(/\W+/g,'-')+'.csv';a.click()};
 }
+// ---------- mapa en vivo ----------
+const KOL=['#1DB954','#1E6BFF','#6C4BD6','#F26B21','#E8467C','#0A9396'];
+const VEL={bicicleta:12,moto:25,carro:25};
+const VN={bicicleta:'Bicicleta',moto:'Moto',carro:'Carro grande'};
+function dist(a,b,c,d){const R=6371,r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b),h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function mapaOrders(){return orders.filter(o=>o.status==='on_way')}
+function pMapa(){
+  $('topx').innerHTML='<button class="pill" id="sat">Satélite</button> <span class="pill on">En vivo</span>';
+  $('view').innerHTML='<div class="mapw mapo"><div id="map"></div><div id="mlist"></div></div>';
+  const lat=store.lat||5.69,lng=store.lng||-76.65;
+  map=L.map('map').setView([lat,lng],14);layers=L.layerGroup().addTo(map);fit=true;sat=false;
+  tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  $('sat').onclick=()=>{sat=!sat;map.removeLayer(tiles);tiles=sat?L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri'}):L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});tiles.addTo(map);tiles.bringToBack();$('sat').textContent=sat?'Mapa':'Satélite'};
+  actualizarMapa();
+}
+async function infoRep(o){if(courInfo[o.id]!==undefined)return;courInfo[o.id]=null;const {data}=await sb.rpc('order_courier_info',{p_order:o.id});courInfo[o.id]=data||{};if(view==='mapa')actualizarMapa()}
+function actualizarMapa(){
+  if(!map)return;layers.clearLayers();const l=mapaOrders();const pts=[];
+  if(store.lat!=null){L.marker([store.lat,store.lng],{icon:L.divIcon({className:'',html:'<div class="mk sq" style="background:#F26B21;width:30px;height:30px">T</div>',iconSize:[30,30],iconAnchor:[15,15]})}).addTo(layers).bindTooltip('Tu comercio');pts.push([store.lat,store.lng])}
+  l.forEach((o,i)=>{const c=KOL[i%KOL.length];infoRep(o);
+    if(o.dest_lat!=null){L.marker([o.dest_lat,o.dest_lng],{icon:L.divIcon({className:'',html:'<div class="mk" style="background:'+c+';width:26px;height:26px">'+(i+1)+'</div>',iconSize:[26,26],iconAnchor:[13,13]})}).addTo(layers).bindTooltip('Entrega pedido #'+o.id.slice(0,4).toUpperCase());pts.push([o.dest_lat,o.dest_lng])}
+    if(o.courier_lat!=null){L.marker([o.courier_lat,o.courier_lng],{icon:L.divIcon({className:'',html:'<div class="mk c" style="border-color:'+c+';width:30px;height:30px"><div style="width:12px;height:12px;border-radius:50%;background:'+c+'"></div></div>',iconSize:[30,30],iconAnchor:[15,15]})}).addTo(layers).bindTooltip('Repartidor pedido #'+o.id.slice(0,4).toUpperCase());pts.push([o.courier_lat,o.courier_lng]);
+      if(o.dest_lat!=null)L.polyline([[o.courier_lat,o.courier_lng],[o.dest_lat,o.dest_lng]],{color:c,weight:5,opacity:.85}).addTo(layers)}});
+  const sel=l.find(o=>o.id===selO);
+  if(fit&&pts.length>1){map.fitBounds(pts,{padding:[50,50],maxZoom:16});fit=false}
+  if(sel&&sel.courier_lat!=null&&fit===false&&sel._z){map.flyTo([sel.courier_lat,sel.courier_lng],16)}
+  $('mlist').innerHTML='<b style="display:block;margin-bottom:10px">Pedidos en camino ('+l.length+')</b>'+(l.map((o,i)=>{const c=KOL[i%KOL.length],inf=courInfo[o.id]||{};
+    let eta='Esperando ubicación del repartidor…';if(o.courier_lat!=null&&o.dest_lat!=null){const d=dist(o.courier_lat,o.courier_lng,o.dest_lat,o.dest_lng),v=VEL[inf.vehicle]||25;eta='Llega en ~'+Math.max(1,Math.round(d/v*60))+' min · a '+d.toFixed(1).replace('.',',')+' km'}
+    return '<div class="oc'+(o.id===selO?' sel':'')+'" data-o="'+o.id+'"><div class="h"><span style="display:flex;align-items:center;gap:8px;color:var(--t);font-size:14px"><i class="mk" style="background:'+c+';width:24px;height:24px;font-style:normal">'+(i+1)+'</i>Pedido #'+esc(o.id.slice(0,4).toUpperCase())+'</span><span>'+ago(o.created_at)+'</span></div><div class="m" style="margin-top:6px">Entrega: '+esc(o.barrio||'')+(o.address?' · '+esc(o.address):'')+'</div><div class="m">Repartidor: '+(inf.name?esc(inf.name)+' · '+esc(VN[inf.vehicle]||''):'…')+'</div><div style="font-weight:800;color:'+c+';margin-top:4px;font-size:13px">'+eta+'</div></div>'}).join('')||'<div class="empty">No hay pedidos en camino ahora.<br>Cuando un repartidor recoja un pedido lo verás aquí moviéndose en vivo.</div>')+'<p class="m" style="font-size:11px;color:var(--m)">El tiempo es un estimado según la distancia en línea recta.</p>';
+  document.querySelectorAll('#mlist [data-o]').forEach(e=>e.onclick=()=>{selO=e.dataset.o;const o=mapaOrders().find(x=>x.id===selO);if(o&&o.courier_lat!=null){const b=[[o.courier_lat,o.courier_lng]];if(o.dest_lat!=null)b.push([o.dest_lat,o.dest_lng]);if(store.lat!=null)b.push([store.lat,store.lng]);map.fitBounds(b,{padding:[60,60],maxZoom:17})}actualizarMapa()});
+}
+
+// ---------- contabilidad ----------
+const MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const mk=(y,m)=>y+'-'+String(m+1).padStart(2,'0');
+async function cargarConta(){
+  const [g,s]=await Promise.all([sb.from('store_expenses').select('*').eq('store_id',store.id).order('spent_on',{ascending:false}).limit(2000),sb.from('settlements').select('*').eq('party_id',me.id).order('created_at',{ascending:false}).limit(12)]);
+  gastos=g.data||[];liqs=s.data||[];if(g.error)toast('No pude cargar los gastos: '+g.error.message);
+  if(!contaMes){const n=new Date();contaMes=mk(n.getFullYear(),n.getMonth())}
+  if(view==='conta')pintar();
+}
+function calcMes(ym){
+  const ent=orders.filter(o=>o.status==='delivered'&&mk(new Date(o.delivered_at||o.created_at).getFullYear(),new Date(o.delivered_at||o.created_at).getMonth())===ym);
+  const rec=o=>o.merchant_amount!=null?o.merchant_amount:(o.subtotal||0)-(o.commission_amount||0);
+  const ventas=ent.reduce((a,o)=>a+(o.subtotal||0),0),com=ent.reduce((a,o)=>a+(o.commission_amount||0),0);
+  const neto=ent.reduce((a,o)=>a+rec(o),0),desc=Math.max(0,ventas-com-neto);
+  const gm=gastos.filter(x=>String(x.spent_on).slice(0,7)===ym),gt=gm.reduce((a,x)=>a+x.amount,0);
+  return {ent,ventas,com,desc,neto,gm,gt,util:neto-gt};
+}
+function pConta(){
+  if(!contaMes){cargarConta();return}
+  $('topx').innerHTML='<button class="btn s sm" id="xl">Descargar Excel</button> <button class="btn sm" id="pdf">Descargar PDF</button>';
+  const n=new Date(),ms=[];for(let i=0;i<6;i++){const d=new Date(n.getFullYear(),n.getMonth()-i,1);ms.push(mk(d.getFullYear(),d.getMonth()))}
+  const c=calcMes(contaMes),[y,m]=contaMes.split('-'),tit=MESES[+m-1]+' '+y;
+  const ST=s=>({PAGADA:'Pagada',PENDIENTE:'Pendiente',APROBADA:'Aprobada',CANCELADA:'Cancelada'}[String(s).toUpperCase()]||s);
+  $('view').innerHTML='<div class="chips">'+ms.map(x=>'<button class="chip'+(x===contaMes?' on':'')+'" data-m="'+x+'">'+MESES[+x.split('-')[1]-1]+' '+x.split('-')[0]+'</button>').join('')+'</div>'+
+  '<div class="k4"><div class="card kpi"><small>Ventas del mes</small><b>'+money(c.ventas)+'</b></div><div class="card kpi"><small>Comisión Cerquita</small><b style="color:var(--o)">- '+money(c.com)+'</b></div><div class="card kpi"><small>Descuentos de cupones</small><b style="color:var(--o)">- '+money(c.desc)+'</b></div><div class="card kpi"><small>Neto para ti</small><b style="color:#14703A">'+money(c.neto)+'</b></div></div>'+
+  '<div class="two"><div class="card"><b>Estado de resultados · '+tit+'</b><div class="row"><span>Ingresos por ventas ('+c.ent.length+' pedidos)</span><b>'+money(c.ventas)+'</b></div><div class="row"><span>(-) Comisión de Cerquita</span><b>-'+money(c.com)+'</b></div><div class="row"><span>(-) Descuentos asumidos por el comercio</span><b>-'+money(c.desc)+'</b></div><div class="row b g"><span>= Ingreso neto</span><b>'+money(c.neto)+'</b></div><div class="row"><span>(-) Gastos que tú registras</span><b>-'+money(c.gt)+'</b></div><div class="row b g"><span>= Utilidad del mes</span><b>'+money(c.util)+'</b></div><p class="m" style="color:var(--m);font-size:12px;margin-bottom:0">Ventas, comisión y descuentos se calculan solos con cada pedido entregado. Este resumen es para tu control y para mostrárselo a tu contador; no reemplaza tu contabilidad oficial ni tu declaración ante la DIAN.</p></div>'+
+  '<div><div class="card"><b>Pagos de Cerquita (liquidaciones)</b>'+(liqs.map(l=>'<div class="row"><span>'+new Date(l.period_end||l.created_at).toLocaleDateString('es-CO')+'<br><small style="color:'+(String(l.status).toUpperCase()==='PAGADA'?'#14703A':'#E65100')+';font-weight:700">'+esc(ST(l.status))+'</small></span><b>'+money(l.net_amount)+'</b></div>').join('')||'<div class="empty">Aún no tienes liquidaciones.</div>')+'</div>'+
+  '<div class="card"><b>Gastos del negocio · '+tit+'</b><p class="m" style="color:var(--m);font-size:12px;margin:4px 0">Arriendo, nómina, servicios, compras…</p>'+(c.gm.map(x=>'<div class="row"><span>'+esc(x.concept)+'<br><small style="color:var(--m)">'+esc(x.category)+' · '+esc(String(x.spent_on).slice(0,10))+'</small></span><span><b>'+money(x.amount)+'</b> <button class="btn r sm noprint" data-g="'+x.id+'">✕</button></span></div>').join('')||'<div class="empty">Sin gastos registrados este mes.</div>')+'<button class="btn noprint" id="ng" style="width:100%;margin-top:12px">+ Registrar un gasto</button></div></div></div>';
+  document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{contaMes=b.dataset.m;pConta()});
+  document.querySelectorAll('[data-g]').forEach(b=>b.onclick=async()=>{if(!confirm('¿Borrar este gasto?'))return;const {error}=await sb.from('store_expenses').delete().eq('id',b.dataset.g);if(error)return toast(error.message);cargarConta()});
+  $('ng').onclick=()=>{$('gf').value=new Date().toISOString().slice(0,10);$('gc').value='';$('gv').value='';$('gerr').textContent='';$('gm').classList.add('show')};
+  $('pdf').onclick=()=>window.print();
+  $('xl').onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"';
+    const rows=[['Contabilidad',store.name,tit],[],['Resumen'],['Ventas',c.ventas],['Comision Cerquita',c.com],['Descuentos asumidos',c.desc],['Ingreso neto',c.neto],['Gastos',c.gt],['Utilidad',c.util],[],['Gastos del mes'],['Fecha','Concepto','Categoria','Valor']].concat(c.gm.map(x=>[String(x.spent_on).slice(0,10),x.concept,x.category,x.amount])).concat([[],['Pedidos entregados'],['Fecha','Pedido','Venta','Comision','Recibes','Pago']]).concat(c.ent.map(o=>[new Date(o.delivered_at||o.created_at).toLocaleString('es-CO'),o.id.slice(0,4).toUpperCase(),o.subtotal,o.commission_amount,o.merchant_amount,o.payment_method]));
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(r=>r.map(q).join(';')).join('\n')],{type:'text/csv;charset=utf-8'}));a.download='contabilidad-'+contaMes+'.csv';a.click()};
+}
+$('gcan').onclick=()=>$('gm').classList.remove('show');
+$('gsave').onclick=async()=>{
+  const c=$('gc').value.trim(),v=parseInt($('gv').value,10),f=$('gf').value;
+  if(!c||!(v>0)||!f){$('gerr').textContent='Escribe la fecha, el concepto y un valor mayor a 0.';return}
+  $('gsave').disabled=true;
+  const {error}=await sb.from('store_expenses').insert({store_id:store.id,spent_on:f,concept:c,category:$('gk').value,amount:v});
+  $('gsave').disabled=false;if(error){$('gerr').textContent=error.message;return}
+  contaMes=f.slice(0,7);$('gm').classList.remove('show');toast('Gasto guardado');cargarConta();
+};
 arrancar();
 </script></body></html>
