@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Panel del comercio · Cerquita Domicilios</title>
+<style>
+:root{--n:#0B2A3D;--g:#1DB954;--bg:#F3F6F8;--t:#14212B;--m:#5B6B77;--l:#DCE4E9;--o:#F26B21;--b:#1E6BFF;--r:#D32F2F}*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--t)}
+button{font:inherit;cursor:pointer}input,select{font:inherit;font-size:15px;padding:10px;border:1px solid #9fb0bb;border-radius:8px;background:#fff;color:var(--t);max-width:100%}
+.btn{border:0;border-radius:10px;background:var(--g);color:#fff;font-weight:700;padding:10px 16px}.btn.s{background:#E3EAEE;color:var(--t)}.btn.b{background:var(--b)}.btn.r{background:#FDE2E2;color:var(--r)}.btn.sm{padding:7px 12px;font-size:13px}.btn:disabled{opacity:.5;cursor:default}
+#login{max-width:340px;margin:10vh auto;padding:0 16px}#login input{width:100%;margin:6px 0}.err{color:#B3261E;min-height:20px;font-weight:600}
+#app{display:none;min-height:100vh}
+aside{position:fixed;left:0;top:0;bottom:0;width:230px;background:var(--n);color:#fff;display:flex;flex-direction:column;padding:18px 12px}
+aside h1{margin:0 12px 2px;font-size:19px;letter-spacing:.5px}aside small{margin:0 12px 18px;color:#A0B9C8;font-size:12px}
+.nav{border:0;background:none;color:#BED2DE;font-weight:700;text-align:left;padding:10px 14px;border-radius:10px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.nav.on{background:var(--g);color:#fff}.nav[disabled]{opacity:.55;cursor:default}.nav em{font-style:normal;font-size:10px;background:#ffffff22;border-radius:8px;padding:2px 7px}
+.sp{flex:1}.me{background:#14344a;border-radius:10px;padding:10px 12px;font-size:13px}.me b{display:block}.me button{margin-top:8px}
+main{margin-left:230px;min-height:100vh}
+.top{background:#fff;border-bottom:1px solid var(--l);padding:14px 24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:5}.top h2{margin:0;font-size:19px;flex:1}
+.pill{border-radius:16px;padding:7px 14px;font-weight:700;font-size:13px;border:1px solid var(--l);background:#fff}.pill.on{background:#E8F6EE;border-color:var(--g);color:#14703A}.pill.off{background:#FDE2E2;border-color:#F4B4B4;color:var(--r)}
+.pad{padding:20px 24px}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:14px;align-items:start;overflow-x:auto}
+.col{background:#E9EEF1;border-radius:14px;padding:12px;min-height:200px}.col h3{margin:0 0 10px;font-size:14px;display:flex;align-items:center;gap:8px}.col h3 i{width:10px;height:10px;border-radius:50%;display:inline-block}.col h3 span{margin-left:auto;color:var(--m)}
+.oc{background:#fff;border:1px solid var(--l);border-radius:12px;padding:12px;margin-bottom:10px}.oc.new{border-color:var(--o);box-shadow:0 0 0 2px #F26B2133}
+.oc .h{display:flex;justify-content:space-between;font-weight:800}.oc .h span{color:var(--m);font-weight:500;font-size:12px}
+.oc ul{margin:6px 0;padding-left:18px;font-size:13px}.oc .m{color:var(--m);font-size:12px}.oc .tot{display:flex;justify-content:space-between;align-items:center;margin:8px 0;font-weight:800}
+.tag{display:inline-block;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:800;color:#fff;margin:2px 4px 2px 0}
+.acts{display:flex;gap:6px;flex-wrap:wrap}.acts .btn{flex:1}
+.card{background:#fff;border:1px solid var(--l);border-radius:14px;padding:16px;margin-bottom:14px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}.kpi small{color:var(--m)}.kpi b{display:block;font-size:24px;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}th{color:var(--m);font-size:12px;text-align:left}th,td{padding:9px 8px;border-bottom:1px solid #EEF2F4;vertical-align:middle}
+.th{width:46px;height:46px;border-radius:8px;background:#E9EEF1;object-fit:cover;display:block}
+.sw{width:44px;height:24px;border-radius:12px;background:#C5CED4;border:0;position:relative}.sw::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}.sw.on{background:var(--g)}.sw.on::after{left:22px}
+.bars{display:flex;align-items:flex-end;gap:8px;height:200px;padding-top:10px}.bars div{flex:1;background:#9BD8B4;border-radius:5px 5px 0 0;position:relative;min-height:3px}.bars div:last-child{background:var(--g)}.bars div span{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-size:10px;color:var(--m)}
+.two{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+.modal{position:fixed;inset:0;background:#000A;display:none;align-items:center;justify-content:center;z-index:20;padding:16px}.modal.show{display:flex}.mb{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:420px;max-height:92vh;overflow:auto}.mb label{display:block;font-weight:700;margin:10px 0 4px;font-size:13px}.mb input{width:100%}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--n);color:#fff;border-radius:12px;padding:12px 18px;z-index:30;display:none}
+.empty{color:var(--m);font-size:13px;text-align:center;padding:14px 0}
+@media(max-width:900px){aside{position:static;width:auto;flex-direction:row;flex-wrap:wrap;gap:6px;padding:10px}aside h1,aside small{display:none}.sp,.me{display:none}.nav{margin:0;padding:8px 12px}main{margin-left:0}.kpis{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.pad{padding:12px}.top{padding:10px 12px}}
+</style></head><body>
+<div id="login"><h2 style="margin-bottom:2px">Panel del comercio</h2><p style="color:var(--m);margin-top:0">Cerquita Domicilios · entra con el mismo correo y clave de tu app</p>
+<input id="em" type="email" placeholder="Correo" autocomplete="username"><input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password">
+<div class="err" id="lerr"></div><button class="btn" id="lgo" style="width:100%">Entrar</button></div>
+
+<div id="app">
+<aside><h1>CERQUITA</h1><small>Panel del comercio</small>
+<button class="nav on" data-v="pedidos">Pedidos <em id="npend" style="display:none"></em></button>
+<button class="nav" disabled>Mapa en vivo <em>Pronto</em></button>
+<button class="nav" data-v="productos">Productos</button>
+<button class="nav" data-v="ventas">Ventas</button>
+<button class="nav" disabled>Contabilidad <em>Pronto</em></button>
+<button class="nav" disabled>Horarios <em>Pronto</em></button>
+<button class="nav" disabled>Mi comercio <em>Pronto</em></button>
+<div class="sp"></div><div class="me"><b id="sname"></b><span id="semail" style="color:#A0B9C8"></span><br><button class="btn s sm" id="out">Salir</button></div></aside>
+<main><div class="top"><h2 id="vt">Pedidos</h2><span id="topx"></span></div><div class="pad" id="view"></div></main></div>
+
+<div class="modal" id="pm"><div class="mb"><h3 id="pmt" style="margin-top:0">Producto</h3>
+<label>Nombre</label><input id="pn"><label>Precio (pesos)</label><input id="pp" type="number" inputmode="numeric" min="0"><label>Categoría (opcional)</label><input id="pc"><label>Foto (opcional)</label><input id="pf" type="file" accept="image/*">
+<div class="err" id="perr"></div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn s" id="pcan" style="flex:1">Cancelar</button><button class="btn" id="psave" style="flex:1">Guardar</button></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const URL_SB='https://rlaxqsuxemawtiizvicq.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsYXhxc3V4ZW1hd3RpaXp2aWNxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3NzI1MjIsImV4cCI6MjEwNjM0ODUyMn0.Ksk2OUtHzACWDOpl6FD26zmR-hnJfiPZCotQCGMpb0Y';
+const sb=supabase.createClient(URL_SB,KEY);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-CO');
+const ago=d=>{const m=Math.max(0,Math.round((Date.now()-new Date(d))/60000));return m<1?'ahora':m<60?'hace '+m+' min':m<1440?'hace '+Math.round(m/60)+' h':'hace '+Math.round(m/1440)+' d'};
+let me=null,store=null,orders=[],prods=[],view='pedidos',sound=false,ctx=null,editing=null,knownPend=null,chan=null,poll=null;
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
+function beep(){if(!sound)return;try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(t=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(ctx.destination);o.start(ctx.currentTime+t);o.stop(ctx.currentTime+t+.2)})}catch(e){}}
+
+// ---------- sesión ----------
+async function entrar(){
+  $('lerr').textContent='';$('lgo').disabled=true;
+  const {error}=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});
+  $('lgo').disabled=false;if(error){$('lerr').textContent='Correo o contraseña incorrectos.';return}
+  arrancar();
+}
+$('lgo').onclick=entrar;$('pw').onkeydown=e=>{if(e.key==='Enter')entrar()};
+$('out').onclick=async()=>{if(chan)sb.removeChannel(chan);clearInterval(poll);await sb.auth.signOut();location.reload()};
+async function arrancar(){
+  const {data:{session}}=await sb.auth.getSession();if(!session){$('login').style.display='block';$('app').style.display='none';return}
+  me=session.user;
+  const {data:st}=await sb.from('stores').select('*').eq('owner_id',me.id).is('deleted_at',null).limit(1).maybeSingle();
+  if(!st){await sb.auth.signOut();$('login').style.display='block';$('app').style.display='none';$('lerr').textContent='Esta cuenta no tiene un comercio. Entra con la cuenta del comercio o créalo desde la app.';return}
+  store=st;$('login').style.display='none';$('app').style.display='block';$('sname').textContent=store.name;$('semail').textContent=me.email;
+  await Promise.all([cargarPedidos(),cargarProductos()]);
+  go('pedidos');
+  chan=sb.channel('o'+Math.random()).on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>cargarPedidos()).subscribe();
+  poll=setInterval(cargarPedidos,30000);
+}
+document.querySelectorAll('.nav[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
+function go(v){view=v;document.querySelectorAll('.nav[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('vt').textContent={pedidos:'Pedidos',productos:'Productos',ventas:'Ventas'}[v];pintar()}
+
+// ---------- datos ----------
+async function cargarPedidos(){
+  const {data,error}=await sb.from('orders').select('id,created_at,status,items,subtotal,total,merchant_amount,commission_amount,discount_amount,payment_method,address,barrio,delivery_type,dest_municipio,delivered_at,courier_id').eq('store_id',store.id).order('created_at',{ascending:false}).limit(3000);
+  if(error){toast('No pude cargar los pedidos: '+error.message);return}
+  orders=data||[];
+  const pend=orders.filter(o=>o.status==='pending').map(o=>o.id);
+  if(knownPend!==null&&pend.some(id=>!knownPend.includes(id))){beep();toast('¡Pedido nuevo!')}
+  knownPend=pend;
+  const n=$('npend');n.style.display=pend.length?'inline':'none';n.textContent=pend.length;n.style.background='#F26B21';
+  document.title=(pend.length?'('+pend.length+') ':'')+'Panel del comercio · Cerquita';
+  if(view==='pedidos'||view==='ventas')pintar();
+}
+async function cargarProductos(){const {data}=await sb.from('products').select('*').eq('store_id',store.id).order('name');prods=data||[];if(view==='productos')pintar()}
+function pintar(){({pedidos:pPedidos,productos:pProductos,ventas:pVentas})[view]()}
+
+// ---------- pedidos ----------
+function pTopx(){
+  $('topx').innerHTML='<button class="pill '+(sound?'on':'')+'" id="snd">'+(sound?'Sonido activado':'Activar sonido de pedidos')+'</button> <button class="pill '+(store.is_open?'on':'off')+'" id="opn">'+(store.is_open?'Abierto · recibiendo pedidos':'Cerrado · no recibes pedidos')+'</button>';
+  $('snd').onclick=()=>{sound=!sound;if(sound){beep()}pTopx()};
+  $('opn').onclick=async()=>{const {data,error}=await sb.from('stores').update({is_open:!store.is_open}).eq('id',store.id).select().single();if(error)return toast(error.message);store=data;pTopx()};
+}
+const COLS=[['pending','Nuevos','#F26B21'],['preparing','Preparando','#1E6BFF'],['ready','Listos para recoger','#1DB954'],['on_way','En camino','#6C4BD6']];
+function pPedidos(){
+  pTopx();
+  const act=orders.filter(o=>COLS.some(c=>c[0]===o.status));
+  $('view').innerHTML='<div class="cols">'+COLS.map(([k,t,c])=>{const l=act.filter(o=>o.status===k).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+    return '<div class="col"><h3><i style="background:'+c+'"></i>'+t+'<span>'+l.length+'</span></h3>'+(l.map(card).join('')||'<div class="empty">Sin pedidos</div>')+'</div>'}).join('')+'</div>';
+  document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>accion(b.dataset.a,b.dataset.id,b));
+}
+function card(o){
+  const it=(Array.isArray(o.items)?o.items:[]).map(i=>'<li>'+esc(i.qty||1)+'× '+esc(i.name||'Producto')+'</li>').join('');
+  const tags=(o.delivery_type==='grande'?'<span class="tag" style="background:#F26B21">Entrega grande</span>':'')+(o.delivery_type==='intermunicipal'?'<span class="tag" style="background:#6C4BD6">Intermunicipal · '+esc(o.dest_municipio||'')+'</span>':'');
+  let b='';
+  if(o.status==='pending')b='<button class="btn" data-a="preparing" data-id="'+o.id+'">Aceptar y preparar</button><button class="btn r sm" data-a="cancel" data-id="'+o.id+'">Rechazar</button>';
+  else if(o.status==='preparing')b='<button class="btn b" data-a="ready" data-id="'+o.id+'">Marcar listo</button><button class="btn r sm" data-a="cancel" data-id="'+o.id+'">Cancelar</button>';
+  else if(o.status==='ready')b='<button class="btn r sm" data-a="cancel" data-id="'+o.id+'">Cancelar</button>';
+  else b='<span class="m">Tu pedido va hacia el cliente</span>';
+  return '<div class="oc'+(o.status==='pending'?' new':'')+'"><div class="h">Pedido #'+esc(o.id.slice(0,4).toUpperCase())+'<span>'+ago(o.created_at)+'</span></div>'+tags+'<ul>'+it+'</ul><div class="m">'+esc(o.barrio||'')+(o.address?' · '+esc(o.address):'')+'</div><div class="tot"><span>'+money(o.subtotal)+'</span><span class="m">'+(o.payment_method==='cash'?'Efectivo':'Electrónico')+'</span></div><div class="acts">'+b+'</div></div>';
+}
+async function accion(a,id,btn){
+  btn.disabled=true;
+  if(a==='cancel'){
+    const m=prompt('¿Por qué cancelas este pedido? (el cliente recibirá su dinero de vuelta)','El comercio no tiene los productos');
+    if(m===null){btn.disabled=false;return}
+    const {error}=await sb.rpc('cancel_order',{p_order:id,p_reason:m||'El comercio canceló el pedido'});if(error)toast(error.message);
+  }else{const {error}=await sb.from('orders').update({status:a}).eq('id',id);if(error)toast(error.message)}
+  cargarPedidos();
+}
+
+// ---------- productos ----------
+function pProductos(){
+  $('topx').innerHTML='';
+  $('view').innerHTML='<div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap"><input id="q" placeholder="Buscar producto…" style="flex:1;min-width:200px"><a class="btn s" style="text-decoration:none" href="cargar-productos.html">Cargar desde Excel</a><button class="btn" id="np">+ Nuevo producto</button></div><div class="card" style="overflow:auto"><table><thead><tr><th></th><th>Producto</th><th>Categoría</th><th>Precio</th><th>Disponible</th><th></th></tr></thead><tbody id="pb"></tbody></table></div>';
+  $('q').oninput=filaProd;$('np').onclick=()=>abrirProd(null);filaProd();
+}
+function filaProd(){
+  const q=($('q').value||'').toLowerCase();const l=prods.filter(p=>String(p.name).toLowerCase().includes(q));
+  $('pb').innerHTML=l.map(p=>'<tr><td>'+(p.image_url?'<img class="th" src="'+esc(p.image_url)+'" loading="lazy">':'<div class="th"></div>')+'</td><td><b>'+esc(p.name)+'</b></td><td>'+esc(p.category||'')+'</td><td><b>'+money(p.price)+'</b></td><td><button class="sw '+(p.available!==false?'on':'')+'" data-t="'+p.id+'" title="Disponible"></button></td><td style="white-space:nowrap"><button class="btn s sm" data-e="'+p.id+'">Editar</button> <button class="btn r sm" data-d="'+p.id+'">Borrar</button></td></tr>').join('')||'<tr><td colspan="6" class="empty">No hay productos. Crea uno o cárgalos desde Excel.</td></tr>';
+  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{const p=prods.find(x=>x.id===b.dataset.t);const {error}=await sb.from('products').update({available:p.available===false}).eq('id',p.id);if(error)return toast(error.message);p.available=p.available===false;filaProd()});
+  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>abrirProd(prods.find(x=>x.id===b.dataset.e)));
+  document.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{const p=prods.find(x=>x.id===b.dataset.d);if(!confirm('¿Borrar "'+p.name+'"?'))return;const {error}=await sb.from('products').delete().eq('id',p.id);if(error)return toast(error.message);cargarProductos()});
+}
+function abrirProd(p){editing=p;$('pmt').textContent=p?'Editar producto':'Nuevo producto';$('pn').value=p?p.name:'';$('pp').value=p?p.price:'';$('pc').value=p?(p.category||''):'';$('pf').value='';$('perr').textContent='';$('pm').classList.add('show')}
+$('pcan').onclick=()=>$('pm').classList.remove('show');
+function reducir(file){return new Promise((ok,ko)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?ok(b):ko(new Error('No pude leer la foto')),'image/jpeg',.82)};im.onerror=()=>ko(new Error('No pude leer la foto'));im.src=URL.createObjectURL(file)})}
+$('psave').onclick=async()=>{
+  const n=$('pn').value.trim(),pr=parseInt($('pp').value,10);if(!n||!(pr>0)){$('perr').textContent='Escribe el nombre y un precio mayor a 0.';return}
+  $('psave').disabled=true;$('perr').textContent='';
+  try{
+    let url=editing?editing.image_url:null;const f=$('pf').files[0];
+    if(f){const blob=await reducir(f);const path=me.id+'/prod-'+store.id+'-'+Date.now()+'.jpg';const up=await sb.storage.from('fotos').upload(path,blob,{contentType:'image/jpeg'});if(up.error)throw up.error;url=sb.storage.from('fotos').getPublicUrl(path).data.publicUrl}
+    const row={name:n,price:pr,category:$('pc').value.trim()||null,image_url:url};
+    const r=editing?await sb.from('products').update(row).eq('id',editing.id):await sb.from('products').insert({...row,store_id:store.id});
+    if(r.error)throw r.error;$('pm').classList.remove('show');await cargarProductos();toast('Producto guardado');
+  }catch(e){$('perr').textContent=e.message||String(e)}
+  $('psave').disabled=false;
+};
+
+// ---------- ventas ----------
+function pVentas(){
+  $('topx').innerHTML='<button class="btn s sm" id="csv">Descargar en Excel (CSV)</button>';
+  const ent=orders.filter(o=>o.status==='delivered');const now=new Date();
+  const dia=d=>{const x=new Date(d);return x.getFullYear()+'-'+(x.getMonth()+1)+'-'+x.getDate()};
+  const suma=l=>l.reduce((a,o)=>a+(o.subtotal||0),0);
+  const hoy=ent.filter(o=>dia(o.created_at)===dia(now));
+  const sem=ent.filter(o=>now-new Date(o.created_at)<7*864e5);
+  const mes=ent.filter(o=>{const x=new Date(o.created_at);return x.getFullYear()===now.getFullYear()&&x.getMonth()===now.getMonth()});
+  const dias=[];for(let i=13;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i);dias.push([d,suma(ent.filter(o=>dia(o.created_at)===dia(d)))])}
+  const mx=Math.max(1,...dias.map(x=>x[1]));
+  const top={};ent.filter(o=>now-new Date(o.created_at)<30*864e5).forEach(o=>(Array.isArray(o.items)?o.items:[]).forEach(i=>{const k=i.name||'Producto';top[k]=(top[k]||0)+(Number(i.qty)||1)}));
+  const tl=Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  $('view').innerHTML='<div class="kpis"><div class="card kpi"><small>Hoy</small><b>'+money(suma(hoy))+'</b><small>'+hoy.length+' pedidos</small></div><div class="card kpi"><small>Últimos 7 días</small><b>'+money(suma(sem))+'</b><small>'+sem.length+' pedidos</small></div><div class="card kpi"><small>Este mes</small><b>'+money(suma(mes))+'</b><small>'+mes.length+' pedidos</small></div><div class="card kpi"><small>Pedidos entregados</small><b>'+ent.length+'</b><small>en total</small></div></div>'+
+  '<div class="two"><div class="card"><b>Ventas de los últimos 14 días</b><div class="bars" style="margin-bottom:26px">'+dias.map(([d,v])=>'<div title="'+money(v)+'" style="height:'+Math.max(2,Math.round(v/mx*100))+'%"><span>'+d.getDate()+'</span></div>').join('')+'</div></div><div class="card"><b>Más vendidos (30 días)</b>'+(tl.map((x,i)=>'<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #EEF2F4"><span>'+(i+1)+'. '+esc(x[0])+'</span><b>'+x[1]+'</b></div>').join('')||'<div class="empty">Aún no hay ventas.</div>')+'</div></div><p class="m" style="color:var(--m);font-size:13px">Las ventas son el valor de tus productos en pedidos entregados (sin el domicilio).</p>';
+  $('csv').onclick=()=>{const rows=[['Fecha','Pedido','Estado','Productos','Venta','Comision Cerquita','Descuento','Recibes','Pago']].concat(ent.map(o=>[new Date(o.created_at).toLocaleString('es-CO'),o.id.slice(0,4).toUpperCase(),o.status,(Array.isArray(o.items)?o.items:[]).map(i=>(i.qty||1)+'x '+(i.name||'')).join(' | '),o.subtotal,o.commission_amount,o.discount_amount,o.merchant_amount,o.payment_method]));
+    const csv='﻿'+rows.map(r=>r.map(v=>'"'+String(v==null?'':v).replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"').join(';')).join('\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='ventas-'+store.name.replace(/\W+/g,'-')+'.csv';a.click()};
+}
+arrancar();
+</script></body></html>
