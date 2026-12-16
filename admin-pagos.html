@@ -1,0 +1,74 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pagos · Administrador Cerquita</title>
+<style>
+:root{--g:#0E8F5B;--t:#1f2d3a;--m:#667785;--l:#DDE5EA}*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:#F3F6F8;color:var(--t)}
+.top{background:#173042;color:#fff;padding:14px 20px;display:flex;align-items:center;gap:12px}.top h2{margin:0;font-size:18px;flex:1}
+.wrap{max-width:1000px;margin:0 auto;padding:16px}.card{background:#fff;border:1px solid var(--l);border-radius:14px;padding:16px;margin-bottom:12px}
+.btn{border:0;border-radius:10px;background:var(--g);color:#fff;font-weight:700;padding:9px 14px;cursor:pointer}.btn.s{background:#E3EAEE;color:var(--t)}.btn.r{background:#C53030}.btn:disabled{opacity:.5}
+input,select{font:inherit;padding:9px;border:1px solid #9fb0bb;border-radius:8px;width:100%;margin:4px 0 10px}
+.tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}.tab{border:1px solid var(--l);background:#fff;border-radius:16px;padding:7px 14px;font-weight:700;cursor:pointer}.tab.on{background:#E8F6EE;border-color:var(--g);color:var(--g)}
+.muted{color:var(--m);font-size:13px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}.amt{font-size:22px;font-weight:800;color:var(--g)}
+.tag{font-weight:700;font-size:13px}.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#173042;color:#fff;padding:10px 18px;border-radius:10px;display:none}
+#login{max-width:360px;margin:60px auto}.err{color:#C53030;font-size:13px;min-height:18px}
+</style></head><body>
+<div id="login" class="card"><h3 style="margin-top:0">Pagos · Administrador</h3><label>Correo</label><input id="em" type="email"><label>Contraseña</label><input id="pw" type="password"><div class="err" id="lerr"></div><button class="btn" id="lgo" style="width:100%">Entrar</button></div>
+<div id="app" style="display:none"><div class="top"><h2>Pagos a comercios y repartidores</h2><button class="btn s" id="rf">Actualizar</button><button class="btn s" id="out">Salir</button></div><div class="wrap"><div class="tabs" id="tabs"></div><div id="view"></div></div></div>
+<div class="toast" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const URL_SB='https://rlaxqsuxemawtiizvicq.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsYXhxc3V4ZW1hd3RpaXp2aWNxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3NzI1MjIsImV4cCI6MjEwNjM0ODUyMn0.Ksk2OUtHzACWDOpl6FD26zmR-hnJfiPZCotQCGMpb0Y';
+const sb=supabase.createClient(URL_SB,KEY,{auth:{storageKey:'cerquita-adminpagos-auth'}});
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-CO');
+const fdt=s=>s?new Date(s).toLocaleString('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+const cuentaTxt=a=>a?(a.kind==='banco'?(a.bank_name||'Banco')+' '+(a.account_type||''):a.kind==='nequi'?'Nequi':'Daviplata'):'—';
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
+let Q=null,tab='pend';
+async function ver(path){const {data}=await sb.storage.from('pagos').createSignedUrl(path,300);if(data&&data.signedUrl)window.open(data.signedUrl,'_blank','noopener');else toast('No pude abrir el archivo')}
+async function entrar(){
+  $('lerr').textContent='';const {error}=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});
+  if(error)return $('lerr').textContent='Correo o contraseña incorrectos';
+  await arrancar();
+}
+async function arrancar(){
+  const {data:{session}}=await sb.auth.getSession();if(!session)return;
+  const {data:p}=await sb.from('profiles').select('role').eq('id',session.user.id).maybeSingle();
+  if(!p||p.role!=='admin'){await sb.auth.signOut();$('lerr').textContent='Esta cuenta no es de administrador';return}
+  $('login').style.display='none';$('app').style.display='block';await cargar();
+}
+async function cargar(){const {data,error}=await sb.rpc('admin_payout_queue');if(error)return toast(error.message);Q=data;pintar()}
+function pintar(){
+  const S=Q.solicitudes,C=Q.cuentas;
+  const n={pend:S.filter(x=>x.status==='SOLICITADA').length,pagar:S.filter(x=>x.status==='APROBADA').length,hist:0,cta:C.filter(x=>x.status==='PENDIENTE').length};
+  $('tabs').innerHTML=[['pend','Solicitudes ('+n.pend+')'],['pagar','Por pagar ('+n.pagar+')'],['hist','Pagados y recibidos'],['cta','Cuentas por verificar ('+n.cta+')'],['aj','Ajustes']].map(t=>'<button class="tab'+(tab===t[0]?' on':'')+'" data-t="'+t[0]+'">'+t[1]+'</button>').join('');
+  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;pintar()});
+  const quien=x=>'<b>'+esc(x.nombre)+'</b> <span class="muted">· '+(x.party_type==='courier'?'Repartidor':'Comercio')+(x.persona&&x.persona!==x.nombre?' · '+esc(x.persona):'')+(x.telefono?' · '+esc(x.telefono):'')+'</span>';
+  const cta=a=>a?'<div class="muted">'+esc(cuentaTxt(a))+' <b>'+esc(a.account_number)+'</b> · Titular: '+esc(a.holder_name)+' · Doc. '+esc(a.holder_doc)+'</div>':'';
+  let h='';
+  if(tab==='pend'||tab==='pagar'){
+    const st=tab==='pend'?'SOLICITADA':'APROBADA';const L=S.filter(x=>x.status===st);
+    h=L.length?L.map(x=>'<div class="card"><div class="row"><div>'+quien(x)+cta(x.account)+'<div class="muted">Solicitado '+fdt(x.requested_at)+(x.receipt_no?' · Recibo '+esc(x.receipt_no):'')+'</div></div><div class="amt">'+money(x.amount)+'</div></div><div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">'+(st==='SOLICITADA'?'<button class="btn" data-ap="'+x.id+'">Aprobar y generar recibo</button><button class="btn r" data-rj="'+x.id+'">Rechazar</button>':'<div style="flex:1;min-width:220px"><input id="rf'+x.id+'" placeholder="Referencia de la transferencia (opcional)"><input id="pf'+x.id+'" type="file" accept="image/*,application/pdf"></div><button class="btn" data-pg="'+x.id+'">Marcar como pagado</button>')+'</div></div>').join(''):'<div class="card muted">No hay nada aquí.</div>';
+  }else if(tab==='hist'){
+    const L=S.filter(x=>x.status==='PAGADA'||x.status==='CONFIRMADA'||x.status==='RECHAZADA');
+    h=L.length?L.map(x=>'<div class="card"><div class="row"><div>'+quien(x)+'<div class="muted">'+(x.status==='RECHAZADA'?'Rechazada: '+esc(x.reject_reason||''):'Recibo '+esc(x.receipt_no)+' · Pagado '+fdt(x.paid_at)+(x.paid_ref?' · Ref. '+esc(x.paid_ref):''))+'</div>'+(x.status==='CONFIRMADA'?'<div class="tag" style="color:var(--g)">✔ El dinero llegó: confirmado por el destinatario el '+fdt(x.received_at)+'</div>':x.status==='PAGADA'?'<div class="tag" style="color:#B7791F">Esperando que el destinatario confirme que le llegó</div>':'')+(x.proof_path?'<button class="btn s" style="margin-top:6px" data-vp="'+esc(x.proof_path)+'">Ver comprobante de pago</button>':'')+'</div><div class="amt" style="'+(x.status==='RECHAZADA'?'color:#C53030':'')+'">'+money(x.amount)+'</div></div></div>').join(''):'<div class="card muted">Aún no hay pagos.</div>';
+  }else if(tab==='cta'){
+    const L=C.filter(x=>x.status==='PENDIENTE');
+    h=L.length?L.map(x=>'<div class="card"><div class="row"><div><b>'+esc(x.nombre)+'</b> <span class="muted">· '+(x.role==='repartidor'?'Repartidor':'Comercio')+'</span><div class="muted">'+esc(cuentaTxt(x))+' <b>'+esc(x.account_number)+'</b></div><div class="muted">Titular: '+esc(x.holder_name)+' · Doc. '+esc(x.holder_doc)+' · '+(x.holder_relation==='responsable'?'Persona responsable':'Titular')+'</div><button class="btn s" style="margin-top:6px" data-vp="'+esc(x.proof_path)+'">Ver comprobante de la cuenta</button></div><div style="display:flex;gap:8px"><button class="btn" data-va="'+x.owner_id+'">Verificar</button><button class="btn r" data-ra="'+x.owner_id+'">Rechazar</button></div></div></div>').join(''):'<div class="card muted">No hay cuentas pendientes.</div>';
+  }else h='<div class="card" style="max-width:420px"><h3 style="margin-top:0">Reglas para reclamar</h3><label>Monto mínimo (pesos)</label><input id="amin" type="number" min="0" value="'+Q.ajustes.min_amount+'"><label>Máximo de solicitudes por día</label><input id="amax" type="number" min="1" value="'+Q.ajustes.max_per_day+'"><button class="btn" id="asv">Guardar</button></div>';
+  $('view').innerHTML=h;
+  document.querySelectorAll('[data-vp]').forEach(b=>b.onclick=()=>ver(b.dataset.vp));
+  document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=async()=>{b.disabled=true;const {error}=await sb.rpc('admin_decide_payout',{p_req:b.dataset.ap,p_ok:true});if(error){b.disabled=false;return toast(error.message)}toast('Aprobada. Recibo generado: ahora págala desde tu banco');tab='pagar';cargar()});
+  document.querySelectorAll('[data-rj]').forEach(b=>b.onclick=async()=>{const r=prompt('Motivo del rechazo');if(!r)return;const {error}=await sb.rpc('admin_decide_payout',{p_req:b.dataset.rj,p_ok:false,p_reason:r});if(error)return toast(error.message);cargar()});
+  document.querySelectorAll('[data-pg]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.pg,x=Q.solicitudes.find(s=>s.id===id);b.disabled=true;let path=null;const f=$('pf'+id).files[0];
+    if(f){if(f.size>5*1024*1024){b.disabled=false;return toast('El archivo pesa más de 5 MB')}path=x.owner_id+'/pago-'+Date.now()+'.'+(f.type==='application/pdf'?'pdf':'jpg');const up=await sb.storage.from('pagos').upload(path,f,{contentType:f.type});if(up.error){b.disabled=false;return toast('No pude subir el comprobante: '+up.error.message)}}
+    const {error}=await sb.rpc('admin_mark_payout_paid',{p_req:id,p_ref:$('rf'+id).value,p_proof:path});if(error){b.disabled=false;return toast(error.message)}toast('Marcado como pagado. Ya aparece en la cuenta del destinatario');tab='hist';cargar()});
+  document.querySelectorAll('[data-va]').forEach(b=>b.onclick=async()=>{const {error}=await sb.rpc('verify_payout_account',{p_owner:b.dataset.va,p_ok:true});if(error)return toast(error.message);cargar()});
+  document.querySelectorAll('[data-ra]').forEach(b=>b.onclick=async()=>{const r=prompt('Motivo del rechazo');if(!r)return;const {error}=await sb.rpc('verify_payout_account',{p_owner:b.dataset.ra,p_ok:false,p_reason:r});if(error)return toast(error.message);cargar()});
+  const sv=$('asv');if(sv)sv.onclick=async()=>{const {error}=await sb.from('payout_settings').update({min_amount:+$('amin').value,max_per_day:Math.max(1,+$('amax').value||1)}).eq('id',1);if(error)return toast(error.message);toast('Guardado');cargar()};
+}
+$('lgo').onclick=entrar;$('pw').onkeydown=e=>{if(e.key==='Enter')entrar()};$('rf').onclick=cargar;
+$('out').onclick=async()=>{await sb.auth.signOut();location.reload()};
+setInterval(()=>{if(Q)cargar()},60000);
+arrancar();
+</script></body></html>

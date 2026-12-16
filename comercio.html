@@ -61,6 +61,7 @@ label{display:block;font-weight:700;font-size:12px;color:var(--m);margin:12px 0 
 <button class="nav" data-v="productos">Productos</button>
 <button class="nav" data-v="ventas">Ventas</button>
 <button class="nav" data-v="conta">Contabilidad</button>
+<button class="nav" data-v="dinero">Mi dinero <span id="ndin" class="badge" style="display:none;background:#F26B21;color:#fff;border-radius:10px;padding:0 7px;font-size:12px"></span></button>
 <button class="nav" data-v="promos">Promociones</button>
 <button class="nav" data-v="tienda">Tienda virtual</button>
 <button class="nav" data-v="horarios">Horarios</button>
@@ -107,11 +108,12 @@ async function arrancar(){
   store=st;$('login').style.display='none';$('app').style.display='block';$('sname').textContent=store.name;$('semail').textContent=me.email;
   await Promise.all([cargarPedidos(),cargarProductos()]);
   go('pedidos');
+  sb.rpc('my_payouts').then(({data})=>{const n=((data&&data.pagos)||[]).filter(p=>p.status==='PAGADA').length,b=$('ndin');if(b&&n){b.style.display='inline';b.textContent=n}});
   chan=sb.channel('o'+Math.random()).on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>cargarPedidos()).subscribe();
   poll=setInterval(cargarPedidos,30000);
 }
 document.querySelectorAll('.nav[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
-function go(v){if(map){map.remove();map=null}view=v;document.querySelectorAll('.nav[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('vt').textContent={pedidos:'Pedidos',mapa:'Mapa en vivo',productos:'Productos',ventas:'Ventas',conta:'Contabilidad',promos:'Promociones',tienda:'Tienda virtual',horarios:'Horarios',micomercio:'Mi comercio'}[v];$('topx').innerHTML='';if(v==='conta')cargarConta();else pintar()}
+function go(v){if(map){map.remove();map=null}view=v;document.querySelectorAll('.nav[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('vt').textContent={pedidos:'Pedidos',mapa:'Mapa en vivo',productos:'Productos',ventas:'Ventas',conta:'Contabilidad',dinero:'Mi dinero',promos:'Promociones',tienda:'Tienda virtual',horarios:'Horarios',micomercio:'Mi comercio'}[v];$('topx').innerHTML='';if(v==='conta')cargarConta();else pintar()}
 
 // ---------- datos ----------
 async function cargarPedidos(){
@@ -128,7 +130,7 @@ async function cargarPedidos(){
   sig=s2;
 }
 async function cargarProductos(){const {data}=await sb.from('products').select('*').eq('store_id',store.id).order('name');prods=data||[];if(view==='productos')pintar()}
-function pintar(){({pedidos:pPedidos,mapa:pMapa,productos:pProductos,ventas:pVentas,conta:pConta,promos:pPromos,tienda:pTienda,horarios:pHorarios,micomercio:pMiComercio})[view]()}
+function pintar(){({pedidos:pPedidos,mapa:pMapa,productos:pProductos,ventas:pVentas,conta:pConta,dinero:pMiDinero,promos:pPromos,tienda:pTienda,horarios:pHorarios,micomercio:pMiComercio})[view]()}
 
 // ---------- pedidos ----------
 function pTopx(){
@@ -439,6 +441,64 @@ function rHorarios(){
 // ---------- mi comercio ----------
 const CATS=[['restaurantes','Restaurantes'],['supermercados','Supermercados'],['farmacias','Farmacias'],['mascotas','Mascotas'],['belleza','Belleza'],['papelerias','Papelería']];
 let pmap=null,pmk=null,plat=null,plng=null,pfoto=null;
+// ---------- Mi dinero ----------
+const ESTP={SOLICITADA:['En revisión','#B7791F'],APROBADA:['Aprobada · pendiente de pago','#2B6CB0'],RECHAZADA:['Rechazada','#C53030'],PAGADA:['Pagada · confirma que llegó','#0E8F5B'],CONFIRMADA:['Pagada y recibida','#0E8F5B']};
+const ESTC={PENDIENTE:['En verificación','#B7791F'],VERIFICADA:['Verificada','#0E8F5B'],RECHAZADA:['Rechazada','#C53030']};
+const fdt=s=>s?new Date(s).toLocaleString('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const cuentaTxt=a=>a?(a.kind==='banco'?(a.bank_name||'Banco')+' '+(a.account_type||''):a.kind==='nequi'?'Nequi':'Daviplata')+' ****'+String(a.account_number||'').slice(-4):'—';
+let DIN=null;
+async function urlPriv(path){const {data}=await sb.storage.from('pagos').createSignedUrl(path,300);return data&&data.signedUrl}
+async function pMiDinero(){
+  $('topx').innerHTML='';
+  const {data,error}=await sb.rpc('my_payouts');if(error){$('view').innerHTML='<div class="card">No pude cargar: '+esc(error.message)+'</div>';return}
+  DIN=data;const c=data.cuenta,disp=data.disponible.net||0,pagos=data.pagos||[];
+  const abierta=pagos.some(p=>p.status==='SOLICITADA'||p.status==='APROBADA');
+  let why='';if(!c)why='Primero registra tu cuenta de cobro.';else if(c.status==='PENDIENTE')why='Tu cuenta está en verificación.';else if(c.status==='RECHAZADA')why='Tu cuenta fue rechazada: corrígela.';else if(abierta)why='Ya tienes una solicitud en curso.';else if(disp<data.minimo)why='El mínimo para reclamar es '+money(data.minimo)+'.';
+  const porConf=pagos.filter(p=>p.status==='PAGADA').length;const nb=$('ndin');if(nb){nb.style.display=porConf?'inline':'none';nb.textContent=porConf}
+  $('view').innerHTML='<div class="two"><div><div class="card"><h3 style="margin-top:0">Disponible para reclamar</h3><div style="font-size:34px;font-weight:800;color:var(--g)">'+money(disp)+'</div><div class="muted" style="font-size:13px">Ventas ya entregadas que aún no te han pagado.</div><button class="btn" id="drec" style="width:100%;margin-top:12px"'+(why?' disabled style="width:100%;margin-top:12px;opacity:.5"':'')+'>Reclamar dinero</button>'+(why?'<div style="font-size:13px;color:#B7791F;margin-top:8px">'+esc(why)+'</div>':'')+'</div>'+
+  '<div class="card"><h3 style="margin-top:0">Mi cuenta de cobro</h3>'+(c?'<div><b>'+esc(cuentaTxt(c))+'</b> · <span style="color:'+ESTC[c.status][1]+';font-weight:700">'+ESTC[c.status][0]+'</span></div><div class="muted" style="font-size:13px">Titular: '+esc(c.holder_name)+' ('+(c.holder_relation==='responsable'?'responsable del comercio':'titular')+')</div>'+(c.status==='RECHAZADA'?'<div style="color:#C53030;font-size:13px">Motivo: '+esc(c.reject_reason||'')+'</div>':''):'<div class="muted">Aún no has registrado una cuenta.</div>')+'<button class="btn s" id="dcta" style="margin-top:10px">'+(c?'Cambiar cuenta':'Registrar cuenta')+'</button></div></div>'+
+  '<div class="card"><h3 style="margin-top:0">Mis pagos</h3>'+(pagos.length?'<table><tr><th>Recibo</th><th>Fecha</th><th>Valor</th><th>Estado</th><th></th></tr>'+pagos.map(p=>'<tr><td>'+esc(p.receipt_no||'—')+'</td><td>'+fdt(p.requested_at)+'</td><td><b>'+money(p.amount)+'</b></td><td style="color:'+ESTP[p.status][1]+';font-weight:700">'+ESTP[p.status][0]+(p.status==='RECHAZADA'&&p.reject_reason?'<div class="muted" style="font-weight:400;font-size:12px">'+esc(p.reject_reason)+'</div>':'')+'</td><td style="white-space:nowrap">'+(p.receipt_no&&p.status!=='RECHAZADA'?'<button class="btn s sm" data-rec="'+p.id+'">Recibo</button> ':'')+(p.proof_path?'<button class="btn s sm" data-cmp="'+esc(p.proof_path)+'">Comprobante</button> ':'')+(p.status==='PAGADA'?'<button class="btn sm" data-ok="'+p.id+'">Ya recibí el dinero</button>':'')+'</td></tr>').join('')+'</table>':'<div class="muted">Todavía no tienes pagos.</div>')+'</div></div>';
+  const rb=$('drec');if(rb&&!why)rb.onclick=confirmarReclamo;
+  $('dcta').onclick=formCuenta;
+  document.querySelectorAll('[data-rec]').forEach(b=>b.onclick=()=>verRecibo(pagos.find(p=>p.id===b.dataset.rec)));
+  document.querySelectorAll('[data-cmp]').forEach(b=>b.onclick=async()=>{const u=await urlPriv(b.dataset.cmp);if(u)window.open(u,'_blank','noopener');else toast('No pude abrir el comprobante')});
+  document.querySelectorAll('[data-ok]').forEach(b=>b.onclick=async()=>{b.disabled=true;const {error}=await sb.rpc('confirm_payout_received',{p_req:b.dataset.ok});if(error){b.disabled=false;return toast(error.message)}toast('¡Gracias! Quedó confirmado');pMiDinero()});
+}
+function confirmarReclamo(){
+  const a=DIN.cuenta;
+  if(!confirm('Vas a reclamar '+money(DIN.disponible.net)+'\nSe pagará a: '+cuentaTxt(a)+' ('+a.holder_name+')\n¿Enviar la solicitud?'))return;
+  sb.rpc('request_payout').then(({error})=>{if(error)return toast(error.message);toast('Solicitud enviada. Te avisaremos cuando se pague.');pMiDinero()});
+}
+function formCuenta(){
+  const c=DIN.cuenta||{};
+  $('view').innerHTML='<div class="card fm" style="max-width:560px"><h3 style="margin-top:0">Mi cuenta de cobro</h3><p class="muted" style="font-size:13px">La cuenta debe estar a nombre del comercio o de una persona responsable del mismo. Sube un comprobante (certificación bancaria o captura de la app de tu banco/Nequi donde se vea el nombre del titular y el número).</p>'+
+  '<label>Tipo de cuenta</label><select id="ck" style="width:100%"><option value="nequi">Nequi</option><option value="daviplata">Daviplata</option><option value="banco">Cuenta bancaria</option></select>'+
+  '<div id="cbk" style="display:none"><label>Banco</label><input id="cb" maxlength="60" value="'+esc(c.bank_name||'')+'"><label>Ahorros o corriente</label><select id="ct" style="width:100%"><option value="ahorros">Ahorros</option><option value="corriente">Corriente</option></select></div>'+
+  '<label>Número (celular o cuenta, solo números)</label><input id="cn" inputmode="numeric" maxlength="20" value="'+esc(c.account_number||'')+'"><label>Nombre completo del titular</label><input id="cnm" maxlength="120" value="'+esc(c.holder_name||'')+'"><label>Cédula o NIT del titular</label><input id="cd" maxlength="20" value="'+esc(c.holder_doc||'')+'"><label>La cuenta es</label><select id="cr" style="width:100%"><option value="titular">Del comercio (titular)</option><option value="responsable">De una persona responsable del comercio</option></select><label>Comprobante (foto o PDF, máx. 5 MB)</label><input id="cf" type="file" accept="image/*,application/pdf"><div class="err" id="cerr"></div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn s" id="ccan" style="flex:1">Cancelar</button><button class="btn" id="csv" style="flex:1">Guardar cuenta</button></div></div>';
+  if(c.kind)$('ck').value=c.kind;if(c.account_type)$('ct').value=c.account_type;if(c.holder_relation)$('cr').value=c.holder_relation;
+  const tg=()=>$('cbk').style.display=$('ck').value==='banco'?'block':'none';$('ck').onchange=tg;tg();
+  $('ccan').onclick=pMiDinero;
+  $('csv').onclick=async()=>{
+    const f=$('cf').files[0];$('cerr').textContent='';
+    if(!f)return $('cerr').textContent='Sube el comprobante de la cuenta';
+    if(f.size>5*1024*1024)return $('cerr').textContent='El archivo pesa más de 5 MB';
+    if(!/^[0-9\s]{6,20}$/.test($('cn').value))return $('cerr').textContent='El número solo debe tener dígitos (6 a 20)';
+    $('csv').disabled=true;
+    const ext=f.type==='application/pdf'?'pdf':'jpg';const path=me.id+'/cuenta-'+Date.now()+'.'+ext;
+    const up=await sb.storage.from('pagos').upload(path,f,{contentType:f.type});
+    if(up.error){$('csv').disabled=false;return $('cerr').textContent='No pude subir el archivo: '+up.error.message}
+    const {error}=await sb.rpc('save_payout_account',{p_kind:$('ck').value,p_bank:$('cb').value,p_type:$('ct').value,p_number:$('cn').value,p_name:$('cnm').value,p_doc:$('cd').value,p_relation:$('cr').value,p_proof:path});
+    if(error){$('csv').disabled=false;return $('cerr').textContent=error.message}
+    toast('Cuenta enviada para verificación');pMiDinero();
+  };
+}
+function verRecibo(p){
+  const a=p.account||{};const w=window.open('','_blank');if(!w)return toast('Permite las ventanas emergentes para ver el recibo');
+  w.document.write('<!doctype html><meta charset="utf-8"><title>Recibo '+esc(p.receipt_no)+'</title><body style="font-family:Arial;max-width:520px;margin:30px auto;color:#1f2d3a"><h2 style="color:#0E8F5B;margin:0">Cerquita Domicilios</h2><h3>Recibo de pago '+esc(p.receipt_no)+'</h3><table style="width:100%;border-collapse:collapse;font-size:15px">'+
+  [['Para',esc(store.name)],['Titular de la cuenta',esc(a.holder_name||'')],['Cuenta',esc(cuentaTxt(a))],['Solicitado',fdt(p.requested_at)],['Aprobado',fdt(p.decided_at)],['Pagado',fdt(p.paid_at)],['Referencia',esc(p.paid_ref||'—')],['Confirmado por el comercio',fdt(p.received_at)],['Estado',esc(ESTP[p.status][0])]].map(r=>'<tr><td style="padding:6px;border-bottom:1px solid #eee;color:#667">'+r[0]+'</td><td style="padding:6px;border-bottom:1px solid #eee;text-align:right"><b>'+r[1]+'</b></td></tr>').join('')+
+  '</table><div style="font-size:30px;font-weight:800;color:#0E8F5B;margin:18px 0">'+money(p.amount)+'</div><button onclick="window.print()">Imprimir o guardar como PDF</button></body>');w.document.close();
+}
+
 function pMiComercio(){
   $('topx').innerHTML='';plat=store.lat;plng=store.lng;pfoto=null;
   const cats=CATS.some(c=>c[0]===store.category)||!store.category?CATS:CATS.concat([[store.category,store.category]]);
