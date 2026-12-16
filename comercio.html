@@ -108,6 +108,7 @@ async function arrancar(){
   store=st;$('login').style.display='none';$('app').style.display='block';$('sname').textContent=store.name;$('semail').textContent=me.email;
   await Promise.all([cargarPedidos(),cargarProductos()]);
   go('pedidos');
+  initPanico();
   sb.rpc('my_payouts').then(({data})=>{const n=((data&&data.pagos)||[]).filter(p=>p.status==='PAGADA').length,b=$('ndin');if(b&&n){b.style.display='inline';b.textContent=n}});
   chan=sb.channel('o'+Math.random()).on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>cargarPedidos()).subscribe();
   poll=setInterval(cargarPedidos,30000);
@@ -441,6 +442,58 @@ function rHorarios(){
 // ---------- mi comercio ----------
 const CATS=[['restaurantes','Restaurantes'],['supermercados','Supermercados'],['farmacias','Farmacias'],['mascotas','Mascotas'],['belleza','Belleza'],['papelerias','Papelería']];
 let pmap=null,pmk=null,plat=null,plng=null,pfoto=null;
+// ---------- Botón de pánico ----------
+const PAN={ctx:null,osc:null,tm:null,id:null,hold:null,raf:null,on:false,muted:false};
+function sirenOn(){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;if(!PAN.ctx)PAN.ctx=new AC();PAN.ctx.resume();
+    if(PAN.osc)return;const c=PAN.ctx,o=c.createOscillator(),g=c.createGain();o.type='square';g.gain.value=1;o.connect(g);g.connect(c.destination);o.frequency.value=750;o.start();PAN.osc=o;let hi=false;
+    PAN.tm=setInterval(()=>{hi=!hi;try{o.frequency.setValueAtTime(hi?1400:750,c.currentTime)}catch(e){}},420);
+  }catch(e){}
+}
+function sirenOff(){try{PAN.osc&&PAN.osc.stop()}catch(e){}PAN.osc=null;clearInterval(PAN.tm)}
+function panicoOverlay(){
+  let ov=$('panov');if(ov)return ov;
+  ov=document.createElement('div');ov.id='panov';
+  ov.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:22px;color:#fff;text-align:center;font-family:inherit;animation:panflash 0.8s infinite alternate';
+  ov.innerHTML='<div style="font-size:30px;font-weight:900;letter-spacing:1px">EMERGENCIA ACTIVA</div><a href="tel:123" style="display:block;width:min(420px,100%);padding:26px 10px;background:#fff;color:#C62828;border-radius:18px;font-size:30px;font-weight:900;text-decoration:none">LLAMAR AL 123</a><div style="font-size:14px;max-width:420px">En el celular se abre el teléfono con el 123 listo: solo toca el botón verde de llamar. En el computador, llama desde tu celular.</div><div id="panst" style="background:#0004;border-radius:12px;padding:12px 16px;min-width:min(420px,100%);font-size:15px;text-align:left"></div><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button id="pansir" style="padding:12px 18px;border:0;border-radius:10px;font-weight:800;background:#0006;color:#fff;cursor:pointer">Silenciar sirena</button><button id="panfa" style="padding:12px 18px;border:0;border-radius:10px;font-weight:800;background:#3a0000;color:#fff;cursor:pointer">Fue una falsa alarma</button></div><div style="font-size:13px;opacity:.9">Si hay peligro real, llama al 123.</div>';
+  document.body.appendChild(ov);
+  $('pansir').onclick=()=>{PAN.muted=!PAN.muted;if(PAN.muted){sirenOff();$('pansir').textContent='Activar sirena'}else{sirenOn();$('pansir').textContent='Silenciar sirena'}};
+  $('panfa').onclick=async()=>{
+    if(!confirm('¿Seguro que fue una falsa alarma? Se apagará la sirena y se avisará a Cerquita.'))return;
+    if(PAN.id){const {error}=await sb.rpc('panic_cancel',{p_id:PAN.id});if(error)return toast(error.message)}
+    sirenOff();PAN.id=null;PAN.on=false;ov.remove();toast('Alarma cancelada');
+  };
+  return ov;
+}
+function panSt(lines){const e=$('panst');if(e)e.innerHTML=lines.map(l=>'<div>'+l+'</div>').join('')}
+async function activarPanico(existing){
+  if(PAN.on&&!existing)return;PAN.on=true;PAN.muted=false;
+  panicoOverlay();sirenOn();
+  const hora=()=>new Date().toLocaleTimeString('es-CO',{timeZone:'America/Bogota',hour:'2-digit',minute:'2-digit'});
+  if(existing){PAN.id=existing;panSt(['✔ Ya se avisó a Cerquita','Sigue activa hasta que la canceles o Cerquita la atienda.']);return}
+  panSt(['Avisando a Cerquita…']);
+  let lat=null,lng=null;
+  try{const p=await new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(ok,no,{timeout:4000,maximumAge:60000}):no());lat=p.coords.latitude;lng=p.coords.longitude}catch(e){}
+  const {data,error}=await sb.rpc('panic_trigger',{p_lat:lat,p_lng:lng});
+  if(error){panSt(['⚠ No pude avisar a Cerquita ('+esc(error.message)+')','Llama tú mismo al 123.']);return}
+  PAN.id=data;panSt(['✔ Administradores avisados '+hora(),'✔ Ubicación y teléfono enviados','✔ Quedó registrado el evento']);
+}
+function initPanico(){
+  if($('pansos'))return;
+  const st=document.createElement('style');st.textContent='@keyframes panflash{from{background:#B71C1C}to{background:#E53935}}#pansos{position:fixed;right:18px;bottom:18px;z-index:9000;width:74px;height:74px;border-radius:50%;border:4px solid #7f0000;background:#D32F2F;color:#fff;font-weight:900;font-size:20px;cursor:pointer;box-shadow:0 4px 14px #0006;touch-action:none;user-select:none;-webkit-user-select:none}#panlb{position:fixed;right:18px;bottom:96px;z-index:9000;background:#7f0000;color:#fff;padding:6px 10px;border-radius:8px;font-size:12px;display:none}';document.head.appendChild(st);
+  const b=document.createElement('button');b.id='pansos';b.textContent='SOS';b.title='Botón de pánico: mantén presionado 3 segundos';document.body.appendChild(b);
+  const lb=document.createElement('div');lb.id='panlb';lb.textContent='Mantén presionado 3 segundos…';document.body.appendChild(lb);
+  const fin=()=>{if(PAN.hold){clearTimeout(PAN.hold);PAN.hold=null}cancelAnimationFrame(PAN.raf);b.style.background='#D32F2F';lb.style.display='none'};
+  const ini=e=>{e.preventDefault();if(PAN.on)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!PAN.ctx)PAN.ctx=new AC();PAN.ctx.resume()}catch(x){}
+    const t0=Date.now();lb.style.display='block';
+    const tick=()=>{const p=Math.min(1,(Date.now()-t0)/3000);b.style.background='conic-gradient(#fff '+(p*360)+'deg,#D32F2F 0)';PAN.raf=requestAnimationFrame(tick)};tick();
+    PAN.hold=setTimeout(()=>{fin();if(navigator.vibrate)navigator.vibrate([300,100,300]);activarPanico()},3000)};
+  b.addEventListener('pointerdown',ini);['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,fin));
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+  sb.from('panic_alerts').select('id').eq('owner_id',me.id).eq('status','ACTIVA').maybeSingle().then(({data})=>{if(data){PAN.on=true;panicoOverlay();panSt(['✔ Ya se avisó a Cerquita','Sigue activa hasta que la canceles o Cerquita la atienda.']);PAN.id=data.id;$('pansir').textContent='Activar sirena';PAN.muted=true}});
+}
+
 // ---------- Mi dinero ----------
 const ESTP={SOLICITADA:['En revisión','#B7791F'],APROBADA:['Aprobada · pendiente de pago','#2B6CB0'],RECHAZADA:['Rechazada','#C53030'],PAGADA:['Pagada · confirma que llegó','#0E8F5B'],CONFIRMADA:['Pagada y recibida','#0E8F5B']};
 const ESTC={PENDIENTE:['En verificación','#B7791F'],VERIFICADA:['Verificada','#0E8F5B'],RECHAZADA:['Rechazada','#C53030']};
