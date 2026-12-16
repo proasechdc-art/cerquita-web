@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tienda · Cerquita Domicilios</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--n:#0B3D3A;--g:#1DB954;--bg:#F3F6F8;--t:#14212B;--m:#5B6B77;--l:#DCE4E9;--o:#F26B21}*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--t)}
+.wrap{max-width:1000px;margin:0 auto;background:#fff;min-height:100vh;box-shadow:0 0 20px #0001;padding-bottom:90px}
+.hd{background:var(--n) center/cover;color:#fff;padding:30px 22px 24px;position:relative}
+.hd::before{content:"";position:absolute;inset:0;background:linear-gradient(#0B3D3Acc,#0B3D3AEE)}.hd>*{position:relative}
+.hr1{display:flex;gap:16px;align-items:center}
+.lg{width:92px;height:92px;border-radius:18px;background:#fff;object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:800;color:var(--g)}
+.hd h1{margin:0;font-size:26px}.hd p{margin:4px 0;color:#CFEBE1;font-size:14px}
+.bd{display:inline-block;border-radius:12px;padding:3px 11px;font-size:12px;font-weight:800;color:#fff}.on{background:#1E9650}.off{background:#B3261E}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.btn{border:0;border-radius:10px;background:#0B2A3D;color:#fff;font:inherit;font-weight:700;padding:11px 16px;cursor:pointer;text-align:center;text-decoration:none;display:inline-block}.btn.g{background:var(--g)}.btn.w{background:#25D366}.btn.l{background:#fff;color:var(--n)}.btn.s{background:#E3EAEE;color:var(--t)}.btn.o{background:var(--o)}.btn.sm{padding:7px 12px;font-size:13px}.btn[disabled]{background:#C5CED4;cursor:default}
+.sec{padding:20px 22px 4px}.sec h2{margin:0 0 12px;font-size:20px}.m{color:var(--m);font-size:13px}
+.promo{display:flex;gap:12px;align-items:center;background:#FFF3E0;border:1px solid #F2963C;border-radius:14px;padding:12px 16px;margin-bottom:10px;flex-wrap:wrap}.promo b{color:#B45309;font-size:16px}.promo span{flex:1;min-width:200px;color:#7A5028;font-size:13px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.chip{border:0;border-radius:16px;padding:8px 15px;font:inherit;font-weight:700;font-size:13px;background:#EEF2F4;color:var(--t);cursor:pointer}.chip.on{background:var(--g);color:#fff}
+input,select,textarea{font:inherit;font-size:15px;padding:10px;border:1px solid #9fb0bb;border-radius:8px;background:#fff;color:var(--t);max-width:100%}input.q{width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.p{border:1px solid var(--l);border-radius:14px;overflow:hidden;background:#FAFCFB;display:flex;flex-direction:column;position:relative}
+.p .im{height:130px;background:#E3EBE7;object-fit:cover;width:100%}.p .b{padding:11px;display:flex;flex-direction:column;gap:4px;flex:1}.p b{font-size:14px}.p .pr{color:#14703A;font-weight:800;font-size:16px}.p .d{color:var(--m);font-size:12px;flex:1}
+.tag{position:absolute;top:8px;left:8px;background:var(--o);color:#fff;border-radius:8px;padding:2px 9px;font-size:11px;font-weight:800}
+.qty{display:flex;align-items:center;justify-content:space-between;gap:6px}.qty button{width:38px;height:38px;border-radius:10px;border:0;background:#E3EAEE;font-size:20px;font-weight:800;cursor:pointer}.qty b{min-width:24px;text-align:center}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.gal img{width:100%;height:120px;object-fit:cover;border-radius:12px;cursor:zoom-in}
+.hrow{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #EEF2F4;font-size:14px}.hrow.hoy{font-weight:800;color:#14703A}
+.rv{border-bottom:1px solid #EEF2F4;padding:9px 0}.st{color:#F5A623;letter-spacing:1px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:700px){.two{grid-template-columns:1fr}}
+.ft{background:#0B2A3D;color:#A0B9C8;padding:22px;margin-top:26px;font-size:13px}.ft a{color:#fff}.ft .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.cart{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--l);padding:12px 18px;display:none;align-items:center;gap:14px;z-index:20;box-shadow:0 -4px 14px #0002}.cart.show{display:flex}.cart div{flex:1;font-weight:800}
+.modal{position:fixed;inset:0;background:#000A;display:none;align-items:flex-start;justify-content:center;padding:14px;z-index:30;overflow:auto}.modal.show{display:flex}.mb{background:#fff;border-radius:16px;padding:20px;max-width:520px;width:100%;margin:auto}.mb h3{margin-top:0}
+.mb label{display:block;font-weight:700;font-size:12px;color:var(--m);margin:12px 0 4px}.mb input,.mb select,.mb textarea{width:100%}
+.err{color:#B3261E;min-height:18px;font-weight:600;font-size:13px}.row2{display:flex;justify-content:space-between;padding:5px 0}.row2.t{font-weight:900;font-size:18px;color:#14703A;border-top:1px solid var(--l);margin-top:6px;padding-top:9px}
+#pm{height:230px;border-radius:10px;border:1px solid var(--l)}
+.seg{display:flex;gap:8px;flex-wrap:wrap}.seg button{flex:1;min-width:120px;border:1px solid var(--l);background:#fff;border-radius:10px;padding:10px;font:inherit;font-weight:700;cursor:pointer}.seg button.on{background:var(--g);color:#fff;border-color:var(--g)}
+.errp{padding:60px 22px;text-align:center;color:var(--m)}.lb{position:fixed;inset:0;background:#000C;display:none;align-items:center;justify-content:center;z-index:40}.lb.show{display:flex}.lb img{max-width:94vw;max-height:90vh;border-radius:10px}
+.stars button{background:none;border:0;font-size:32px;cursor:pointer;color:#C5CED4}.stars button.on{color:#F5A623}
+</style></head><body><div class="wrap" id="root"><div class="errp">Cargando tienda…</div></div>
+<div class="cart" id="cart"><div id="cartx"></div><button class="btn g" id="cartgo">Hacer pedido</button></div>
+<div class="lb" id="lb"><img id="lbi" alt=""></div>
+<div class="modal" id="md"><div class="mb" id="mbody"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const URL_SB='https://rlaxqsuxemawtiizvicq.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsYXhxc3V4ZW1hd3RpaXp2aWNxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3NzI1MjIsImV4cCI6MjEwNjM0ODUyMn0.Ksk2OUtHzACWDOpl6FD26zmR-hnJfiPZCotQCGMpb0Y';
+const sb=supabase.createClient(URL_SB,KEY,{auth:{storageKey:'cerquita-tienda-auth'}});
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-CO');
+const okUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
+const CAT={restaurantes:'Restaurantes',supermercados:'Supermercados',farmacias:'Farmacias',mascotas:'Mascotas',belleza:'Belleza',papelerias:'Papelería'};
+const APP='https://play.google.com/store/apps/details?id=com.proasech.cerquita';
+const DN=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+let D=null,ID='',cat='Todo',q='',cart={},user=null,role=null,pinLL=null,pmap=null,pmk=null,cfg=null,sel={dt:'normal',muni:null,pay:'cash',coupon:null,noaddr:false};
+const bog=()=>new Date(Date.now()-5*3600e3);
+const social=(v,base,pre)=>{v=String(v||'').trim();if(!v)return '';if(/^https?:\/\//i.test(v))return v;return base+pre+encodeURIComponent(v.replace(/^@/,''))};
+function hoyTxt(){if(!D.horario||!D.horario.length)return '';const h=D.horario.find(x=>x.dow===bog().getUTCDay());if(!h)return '';return h.cerrado?'Hoy cerrado':'Hoy: '+h.abre.slice(0,5)+' a '+h.cierra.slice(0,5)}
+function waNum(t){const d=String(t||'').replace(/\D/g,'');return d.length===10?'57'+d:d.length>=11?d:''}
+const prod=id=>(D.productos||[]).find(p=>p.id===id);
+const lines=()=>Object.keys(cart).filter(k=>cart[k]>0&&prod(k)).map(k=>({id:k,name:prod(k).nombre,price:prod(k).precio,qty:cart[k]}));
+const subtotal=()=>lines().reduce((a,l)=>a+l.price*l.qty,0);
+function guardaCart(){try{sessionStorage.setItem('cart-'+ID,JSON.stringify(cart))}catch(e){}}
+function barra(){const n=lines().reduce((a,l)=>a+l.qty,0);$('cart').classList.toggle('show',n>0);$('cartx').textContent=n+(n===1?' producto':' productos')+' · '+money(subtotal())}
+function card(p,tag){const n=cart[p.id]||0;return '<div class="p">'+(tag?'<span class="tag">'+tag+'</span>':'')+(okUrl(p.imagen)?'<img class="im" loading="lazy" src="'+esc(okUrl(p.imagen))+'" alt="">':'<div class="im"></div>')+'<div class="b"><b>'+esc(p.nombre)+'</b><div class="d">'+esc(p.descripcion||'')+'</div><div class="pr">'+money(p.precio)+'</div>'+(p.disponible===false?'<button class="btn" disabled>Agotado</button>':(n?'<div class="qty"><button data-m="'+p.id+'">−</button><b>'+n+'</b><button data-a="'+p.id+'">+</button></div>':'<button class="btn g" data-a="'+p.id+'">Agregar</button>'))+'</div></div>'}
+function pintaMenu(){
+  const ps=(D.productos||[]).filter(p=>(cat==='Todo'||(p.categoria||'Otros')===cat)&&(!q||(p.nombre||'').toLowerCase().includes(q)));
+  const cats=['Todo',...new Set((D.productos||[]).map(p=>p.categoria||'Otros'))];
+  $('lst').innerHTML=ps.map(p=>card(p)).join('')||'<div class="m" style="grid-column:1/-1;text-align:center;padding:20px">No hay productos para mostrar.</div>';
+  $('cs').innerHTML=cats.map(c=>'<button class="chip'+(c===cat?' on':'')+'" data-c="'+esc(c)+'">'+esc(c)+'</button>').join('');
+  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cat=b.dataset.c;pintaMenu()});
+  ligar();
+}
+function ligar(){
+  document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{cart[b.dataset.a]=(cart[b.dataset.a]||0)+1;guardaCart();refrescar()});
+  document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{cart[b.dataset.m]=Math.max(0,(cart[b.dataset.m]||0)-1);guardaCart();refrescar()});
+}
+function refrescar(){pintaMenu();if($('dst'))pintaDest();barra()}
+function pintaDest(){const ids=(D.productos||[]).filter(p=>p.destacado).map(p=>p.id);const top=ids.length?ids:(D.masPedidos||[]);const l=top.map(prod).filter(Boolean).slice(0,4);$('dsec').style.display=l.length?'block':'none';$('dst').innerHTML=l.map(p=>card(p,ids.length?'Destacado':'Top')).join('');ligar()}
+function estrellas(n){return '<span class="st">'+'★'.repeat(Math.round(n))+'<span style="color:#C5CED4">'+'★'.repeat(5-Math.round(n))+'</span></span>'}
+async function cargarSesion(){
+  const {data:{session}}=await sb.auth.getSession();user=session?session.user:null;role=null;
+  if(user){const {data}=await sb.from('profiles').select('role,name').eq('id',user.id).maybeSingle();role=data?data.role:null;user.nombre=data&&data.name}
+}
+async function pintaResenaForm(){
+  const box=$('rvform');if(!box)return;box.innerHTML='';
+  if(!user||role!=='cliente')return;
+  const {data}=await sb.rpc('my_reviewable_orders',{p_store:ID});if(!data||!data.length)return;
+  let rate=0;box.innerHTML='<div class="promo" style="background:#EAF7EF;border-color:#1DB954;display:block"><b style="color:#14703A">Califica tu pedido</b><div class="stars" id="stars">'+[1,2,3,4,5].map(i=>'<button data-s="'+i+'">★</button>').join('')+'</div><textarea id="rvt" maxlength="300" rows="2" placeholder="Cuéntanos cómo te fue (opcional)" style="width:100%"></textarea><div class="err" id="rve"></div><button class="btn g" id="rvgo">Enviar calificación</button></div>';
+  document.querySelectorAll('#stars [data-s]').forEach(b=>b.onclick=()=>{rate=+b.dataset.s;document.querySelectorAll('#stars [data-s]').forEach(x=>x.classList.toggle('on',+x.dataset.s<=rate))});
+  $('rvgo').onclick=async()=>{if(!rate)return $('rve').textContent='Elige las estrellas.';$('rvgo').disabled=true;const {error}=await sb.rpc('submit_store_review',{p_order:data[0].id,p_rating:rate,p_comment:$('rvt').value});if(error){$('rve').textContent=error.message;$('rvgo').disabled=false;return}await cargar();pintaTodo()}
+}
+function pintaTodo(){
+  const ini=esc((D.nombre||'?').trim().charAt(0).toUpperCase()),cal=D.calificacion||{},wa=waNum(D.telefono);
+  const ig=social(D.instagram,'https://instagram.com/',''),fb=social(D.facebook,'https://facebook.com/',''),tk=social(D.tiktok,'https://tiktok.com/@',''),web=okUrl(D.web);
+  const maps=D.lat!=null?'https://www.google.com/maps/dir/?api=1&destination='+D.lat+','+D.lng:'';
+  const dias=(D.horario||[]).length?[1,2,3,4,5,6,0].map(d=>{const h=D.horario.find(x=>x.dow===d);return h?'<div class="hrow'+(d===bog().getUTCDay()?' hoy':'')+'"><span>'+DN[d]+'</span><span>'+(h.cerrado?'Cerrado':h.abre.slice(0,5)+' a '+h.cierra.slice(0,5))+'</span></div>':''}).join(''):'';
+  const promos=(D.promos||[]).map(p=>'<div class="promo"><b>'+(p.tipo==='percent'?p.valor+'% de descuento':money(p.valor)+' de descuento')+'</b><span>'+(p.minimo?'En compras desde '+money(p.minimo)+'. ':'')+'Usa el código <b>'+esc(p.codigo)+'</b> al hacer tu pedido. Válido hasta el '+new Date(p.hasta).toLocaleDateString('es-CO',{timeZone:'America/Bogota',day:'numeric',month:'long'})+'.</span><button class="btn o sm" data-cp="'+esc(p.codigo)+'">Copiar código</button></div>').join('');
+  const resenas=(D.resenas||[]).map(r=>'<div class="rv">'+estrellas(r.estrellas||0)+' <span class="m">'+esc(r.nombre||'Cliente')+'</span><div>'+esc(r.comentario||'')+'</div></div>').join('');
+  $('root').innerHTML='<div class="hd"'+(okUrl(D.portada)?' style="background-image:url(\''+esc(okUrl(D.portada)).replace(/'/g,'%27')+'\')"':'')+'><div class="hr1">'+(okUrl(D.imagen)?'<img class="lg" src="'+esc(okUrl(D.imagen))+'" alt="">':'<div class="lg">'+ini+'</div>')+'<div><h1>'+esc(D.nombre)+'</h1>'+(D.eslogan?'<p style="font-size:16px">'+esc(D.eslogan)+'</p>':'')+'<p>'+esc(CAT[D.categoria]||D.categoria||'')+(D.direccion?' · '+esc(D.direccion):'')+'</p><span class="bd '+(D.abierto?'on':'off')+'">'+(D.abierto?'Abierto':'Cerrado ahora')+'</span> <span style="font-size:13px;color:#CFEBE1">'+esc(hoyTxt())+'</span>'+(cal.total?' <span style="margin-left:6px">'+estrellas(cal.promedio)+' <small>'+cal.promedio+' ('+cal.total+')</small></span>':'')+'</div></div>'+
+   '<div class="acts"><a class="btn g" href="#menu">Pedir ahora</a>'+(wa?'<a class="btn w" target="_blank" rel="noopener" href="https://wa.me/'+wa+'?text='+encodeURIComponent('Hola, vi tu tienda en Cerquita y quiero hacer un pedido')+'">WhatsApp</a><a class="btn l" href="tel:+'+wa+'">Llamar</a>':'')+(fb?'<a class="btn" style="background:#1877F2" target="_blank" rel="noopener" href="'+esc(fb)+'">Facebook</a>':'')+(ig?'<a class="btn" style="background:linear-gradient(45deg,#F09433,#DC2743,#BC1888)" target="_blank" rel="noopener" href="'+esc(ig)+'">Instagram</a>':'')+(tk?'<a class="btn" style="background:#111" target="_blank" rel="noopener" href="'+esc(tk)+'">TikTok</a>':'')+(web?'<a class="btn l" target="_blank" rel="noopener" href="'+esc(web)+'">Sitio web</a>':'')+(maps?'<a class="btn l" target="_blank" rel="noopener" href="'+maps+'">Cómo llegar</a>':'')+'</div></div>'+
+   (promos?'<div class="sec">'+promos+'</div>':'')+
+   '<div class="sec" id="dsec"><h2>'+((D.productos||[]).some(p=>p.destacado)?'Destacados':'Los más pedidos')+'</h2><div class="grid" id="dst"></div></div>'+
+   (D.sobre?'<div class="sec"><h2>Sobre nosotros</h2><div style="white-space:pre-line">'+esc(D.sobre)+'</div></div>':(D.descripcion?'<div class="sec"><h2>Sobre nosotros</h2><div>'+esc(D.descripcion)+'</div></div>':''))+
+   ((D.galeria||[]).length?'<div class="sec"><h2>Galería</h2><div class="gal">'+D.galeria.filter(okUrl).map(g=>'<img loading="lazy" src="'+esc(g)+'" alt="">').join('')+'</div></div>':'')+
+   '<div class="sec" id="menu"><h2>Menú completo</h2><input class="q" id="qs" placeholder="Buscar en el menú…"><div class="chips" id="cs"></div><div class="grid" id="lst"></div></div>'+
+   '<div class="sec"><h2>Calificaciones</h2>'+(cal.total?'<div style="font-size:22px;font-weight:800">'+estrellas(cal.promedio)+' '+cal.promedio+' <small class="m">de '+cal.total+' calificaciones</small></div>':'<div class="m">Aún no tiene calificaciones. ¡Haz tu pedido y sé el primero!</div>')+'<div id="rvform" style="margin:10px 0"></div>'+resenas+'</div>'+
+   '<div class="sec"><div class="two"><div><h2>Horario</h2>'+(dias||'<div class="m">Consulta por WhatsApp o en la app.</div>')+(D.pagos?'<h2 style="margin-top:18px">Medios de pago</h2><div>'+esc(D.pagos)+'</div>':'')+'</div><div><h2>Ubicación</h2><div class="m" style="margin-bottom:8px">'+esc(D.direccion||'')+'</div>'+(D.lat!=null?'<iframe title="Mapa" style="width:100%;height:210px;border:1px solid var(--l);border-radius:12px" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox='+(D.lng-.006)+'%2C'+(D.lat-.004)+'%2C'+(D.lng+.006)+'%2C'+(D.lat+.004)+'&layer=mapnik&marker='+D.lat+'%2C'+D.lng+'"></iframe><a class="btn s sm" style="margin-top:8px" target="_blank" rel="noopener" href="'+maps+'">Cómo llegar</a>':'')+'</div></div></div>'+
+   '<div class="ft"><div><b style="color:#fff">'+esc(D.nombre)+'</b> · '+(ig||fb||tk||web?'Síguenos: ':'')+[ig&&'<a target="_blank" rel="noopener" href="'+esc(ig)+'">Instagram</a>',fb&&'<a target="_blank" rel="noopener" href="'+esc(fb)+'">Facebook</a>',tk&&'<a target="_blank" rel="noopener" href="'+esc(tk)+'">TikTok</a>',web&&'<a target="_blank" rel="noopener" href="'+esc(web)+'">Sitio web</a>'].filter(Boolean).join(' · ')+'</div><div style="margin-top:8px">Pide con Cerquita: entrega a tu puerta · sigue tu pedido en vivo · pago seguro</div><div class="row"><button class="btn g sm" id="shr">Compartir esta tienda</button><a class="btn l sm" target="_blank" rel="noopener" href="'+APP+'">Descargar la app</a></div></div>';
+  $('qs').oninput=e=>{q=e.target.value.trim().toLowerCase();pintaMenu()};
+  document.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{try{navigator.clipboard.writeText(b.dataset.cp);b.textContent='¡Copiado!'}catch(e){}});
+  document.querySelectorAll('.gal img').forEach(i=>i.onclick=()=>{$('lbi').src=i.src;$('lb').classList.add('show')});
+  $('shr').onclick=async()=>{const u=location.href;if(navigator.share){try{await navigator.share({title:D.nombre,text:'Pide a '+D.nombre+' por Cerquita Domicilios',url:u})}catch(e){}}else{try{await navigator.clipboard.writeText(u);$('shr').textContent='Enlace copiado'}catch(e){}}};
+  pintaDest();pintaMenu();barra();pintaResenaForm();
+}
+$('lb').onclick=()=>$('lb').classList.remove('show');
+async function cargar(){const {data,error}=await sb.rpc('public_store',{p_store:ID});if(error||!data)return false;D=data;return true}
+
+// ---------- pedido ----------
+function modal(h){$('mbody').innerHTML=h;$('md').classList.add('show');$('md').scrollTop=0}
+function cerrar(){$('md').classList.remove('show');if(pmap){pmap.remove();pmap=null;pmk=null}}
+$('cartgo').onclick=()=>pedido();
+async function pedido(){
+  if(!lines().length)return;
+  if(!user)return acceso();
+  if(role!=='cliente')return modal('<h3>Necesitas una cuenta de cliente</h3><p>Esta cuenta es de tipo «'+esc(role||'sin perfil')+'». Para pedir, entra con tu cuenta de cliente.</p><button class="btn g" id="so" style="width:100%">Cerrar sesión y entrar con otra</button><button class="btn s" id="cx" style="width:100%;margin-top:8px">Cancelar</button>'),$('so').onclick=async()=>{await sb.auth.signOut();user=null;role=null;acceso()},$('cx').onclick=cerrar;
+  if(!D.abierto)return modal('<h3>Esta tienda está cerrada ahora</h3><p>No recibe pedidos en este momento. Vuelve en su horario de atención.</p><button class="btn s" id="cx" style="width:100%">Entendido</button>'),$('cx').onclick=cerrar;
+  await formPedido();
+}
+function acceso(reg){
+  modal('<h3>'+(reg?'Crea tu cuenta de cliente':'Entra para hacer tu pedido')+'</h3><p class="m">Es la misma cuenta que usas en la app Cerquita Domicilios.</p>'+(reg?'<label>Tu nombre</label><input id="an" maxlength="60" autocomplete="name">':'')+'<label>Correo</label><input id="ae" type="email" autocomplete="username"><label>Contraseña</label><input id="ap" type="password" autocomplete="'+(reg?'new-password':'current-password')+'">'+(reg?'<label style="display:flex;gap:8px;align-items:center;font-weight:500;color:var(--t)"><input type="checkbox" id="at" style="width:auto"> Acepto los términos y condiciones y la política de privacidad de Cerquita</label>':'')+'<div class="err" id="aerr"></div><button class="btn g" id="ago" style="width:100%">'+(reg?'Crear cuenta':'Entrar')+'</button><button class="btn s" id="asw" style="width:100%;margin-top:8px">'+(reg?'Ya tengo cuenta':'No tengo cuenta, crear una')+'</button><button class="btn s" id="cx" style="width:100%;margin-top:8px">Cancelar</button>');
+  $('cx').onclick=cerrar;$('asw').onclick=()=>acceso(!reg);
+  $('ago').onclick=async()=>{
+    const em=$('ae').value.trim(),pw=$('ap').value;$('aerr').textContent='';
+    if(!em||!pw)return $('aerr').textContent='Escribe tu correo y contraseña.';
+    if(reg){if(!$('an').value.trim())return $('aerr').textContent='Escribe tu nombre.';if(!$('at').checked)return $('aerr').textContent='Debes aceptar los términos para crear tu cuenta.';if(pw.length<8)return $('aerr').textContent='La contraseña debe tener mínimo 8 caracteres.'}
+    $('ago').disabled=true;
+    const r=reg?await sb.auth.signUp({email:em,password:pw,options:{data:{role:'cliente',name:$('an').value.trim(),terms_version:'2026-10'}}}):await sb.auth.signInWithPassword({email:em,password:pw});
+    $('ago').disabled=false;
+    if(r.error)return $('aerr').textContent=reg?r.error.message:'Correo o contraseña incorrectos.';
+    if(reg&&!r.data.session){modal('<h3>Revisa tu correo</h3><p>Te enviamos un mensaje para confirmar tu cuenta. Confírmala y luego vuelve a esta página para hacer tu pedido (tu carrito se guarda). Revisa también la carpeta de spam.</p><button class="btn g" id="cx" style="width:100%">Entendido</button>');$('cx').onclick=cerrar;return}
+    await cargarSesion();pintaResenaForm();pedido();
+  };
+}
+async function datosCfg(){
+  if(cfg)return cfg;
+  const [f,r,m,b,bl]=await Promise.all([sb.from('finance_settings').select('courier_fee').eq('id',1).maybeSingle(),sb.from('delivery_rates').select('key,amount'),sb.from('municipios').select('id,name,region,fee').eq('active',true).neq('name','Quibdó').order('sort'),sb.from('barrios').select('name,zones(name)').eq('active',true).order('name'),sb.rpc('store_delivery_blocks',{p_store:ID})]);
+  cfg={fee:(f.data&&f.data.courier_fee)||0,grande:((r.data||[]).find(x=>x.key==='grande')||{}).amount,munis:m.data||[],barrios:b.data||[],bloq:bl.data||{barrios:[],zonas:[]}};return cfg;
+}
+const feeAct=()=>sel.dt==='grande'?(cfg.grande!=null?cfg.grande:cfg.fee):sel.dt==='intermunicipal'?(sel.muni?sel.muni.fee:0):cfg.fee;
+function totales(){const s=subtotal(),f=feeAct(),d=sel.coupon?sel.coupon.discount:0;return {s,f,d,t:s+f-d}}
+async function formPedido(){
+  modal('<div class="m">Cargando…</div>');await datosCfg();
+  sel={dt:'normal',muni:null,pay:'cash',coupon:null,noaddr:false};pinLL=null;
+  const bar=cfg.barrios.map(b=>'<option value="'+esc(b.name)+'">'+esc(b.name)+(b.zones&&b.zones.name?' · '+esc(b.zones.name):'')+'</option>').join('');
+  const bl=[...(cfg.bloq.zonas||[]).map(z=>'zona '+z),...(cfg.bloq.barrios||[])];
+  modal('<h3>Tu pedido</h3><div id="res"></div><label>Tipo de entrega</label><div class="seg" id="sdt"><button data-t="normal" class="on">Normal</button>'+(cfg.grande!=null?'<button data-t="grande">Carro grande ('+money(cfg.grande)+')</button>':'')+(cfg.munis.length?'<button data-t="intermunicipal">Otro municipio</button>':'')+'</div><div id="smw" style="display:none"><label>Municipio</label><select id="smu"><option value="">Elige el municipio</option>'+cfg.munis.map(m=>'<option value="'+m.id+'">'+esc(m.name)+(m.region?' · '+esc(m.region):'')+' · '+money(m.fee)+'</option>').join('')+'</select></div>'+
+   '<label>Dirección de entrega</label><label style="display:flex;gap:8px;align-items:center;font-weight:500;color:var(--t);margin:0 0 6px"><input type="checkbox" id="sna" style="width:auto"> Mi lugar no tiene dirección (sin nomenclatura)</label><input id="sad" maxlength="160" placeholder="Tu dirección de entrega"><div id="sbw"><label>Barrio</label><select id="sba"><option value="">Elige tu barrio</option>'+bar+'</select>'+(bl.length?'<div class="m" style="margin-top:4px">Esta tienda no hace domicilios a: '+esc(bl.join(', '))+'.</div>':'')+'</div>'+
+   '<label>Marca en el mapa dónde entregamos</label><div id="pm"></div><button class="btn s sm" id="gps" style="margin-top:6px">Usar mi ubicación</button><div class="m" id="pmt"></div>'+
+   '<label>Cupón de descuento (opcional)</label><div style="display:flex;gap:8px"><input id="scp" maxlength="20" style="text-transform:uppercase"><button class="btn s" id="scb">Aplicar</button></div><div class="m" id="scm"></div>'+
+   '<label>Método de pago</label><div class="seg" id="spy"><button data-p="cash" class="on">Efectivo</button><button data-p="electronic">Pago electrónico</button></div><div class="m" id="spt">Pagas en efectivo al recibir tu pedido.</div>'+
+   '<div class="err" id="serr"></div><button class="btn g" id="sgo" style="width:100%;margin-top:8px">Confirmar pedido</button><button class="btn s" id="cx" style="width:100%;margin-top:8px">Seguir mirando</button>');
+  $('cx').onclick=cerrar;
+  const res=()=>{const t=totales();$('res').innerHTML=lines().map(l=>'<div class="row2"><span>'+l.qty+'× '+esc(l.name)+'</span><span>'+money(l.price*l.qty)+'</span></div>').join('')+'<div class="row2"><span>Subtotal</span><span>'+money(t.s)+'</span></div><div class="row2"><span>Domicilio</span><span>'+money(t.f)+'</span></div>'+(t.d?'<div class="row2" style="color:#B45309"><span>Descuento</span><span>-'+money(t.d)+'</span></div>':'')+'<div class="row2 t"><span>Total a pagar</span><span>'+money(t.t)+'</span></div>'};res();
+  document.querySelectorAll('#sdt [data-t]').forEach(b=>b.onclick=()=>{sel.dt=b.dataset.t;document.querySelectorAll('#sdt [data-t]').forEach(x=>x.classList.toggle('on',x===b));$('smw').style.display=sel.dt==='intermunicipal'?'block':'none';$('sbw').style.display=sel.dt==='intermunicipal'?'none':'block';if(sel.dt!=='intermunicipal')sel.muni=null;sel.coupon=null;$('scm').textContent='';res()});
+  $('smu').onchange=()=>{sel.muni=cfg.munis.find(m=>String(m.id)===$('smu').value)||null;res()};
+  document.querySelectorAll('#spy [data-p]').forEach(b=>b.onclick=()=>{sel.pay=b.dataset.p;document.querySelectorAll('#spy [data-p]').forEach(x=>x.classList.toggle('on',x===b));$('spt').textContent=sel.pay==='electronic'?'Se abrirá la página segura de Wompi para pagar con tarjeta, PSE o Nequi.':'Pagas en efectivo al recibir tu pedido.'});
+  $('sna').onchange=()=>{sel.noaddr=$('sna').checked;$('sad').placeholder=sel.noaddr?'Cómo llegar (ej: casa azul, frente a la cancha)':'Tu dirección de entrega'};
+  $('scb').onclick=async()=>{const c=$('scp').value.trim().toUpperCase();if(!c)return;const {data,error}=await sb.rpc('check_coupon',{p_code:c,p_store:ID,p_subtotal:subtotal()});if(error||!data||!data.ok){sel.coupon=null;$('scm').style.color='#B3261E';$('scm').textContent=(data&&data.message)||(error&&error.message)||'Cupón no válido';res();return}sel.coupon={code:c,discount:data.discount};$('scm').style.color='#14703A';$('scm').textContent='Cupón aplicado: '+(data.description||'')+' (-'+money(data.discount)+')';res()};
+  // mapa
+  const c0=D.lat!=null?[D.lat,D.lng]:[5.69,-76.65];
+  pmap=L.map('pm').setView(c0,14);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(pmap);setTimeout(()=>pmap.invalidateSize(),200);
+  const poner=(a,b)=>{pinLL={lat:a,lng:b};if(pmk)pmk.setLatLng([a,b]);else{pmk=L.marker([a,b],{draggable:true}).addTo(pmap);pmk.on('dragend',()=>{const p=pmk.getLatLng();pinLL={lat:p.lat,lng:p.lng}})}$('pmt').textContent='Ubicación marcada. Puedes arrastrar el pin para ajustarla.'};
+  pmap.on('click',e=>poner(e.latlng.lat,e.latlng.lng));
+  $('gps').onclick=()=>{if(!navigator.geolocation)return $('pmt').textContent='Tu navegador no permite ubicación; toca el mapa.';navigator.geolocation.getCurrentPosition(p=>{poner(p.coords.latitude,p.coords.longitude);pmap.setView([p.coords.latitude,p.coords.longitude],17)},()=>{$('pmt').textContent='No pude ubicarte. Toca el mapa para marcar tu entrega.'},{enableHighAccuracy:true,timeout:10000})};
+  $('sba').onchange=()=>er0();$('sad').oninput=()=>er0();
+  $('sgo').onclick=enviar;
+}
+function er0(){if($('serr'))$('serr').textContent=''}
+async function enviar(){
+  const er=t=>{$('serr').textContent=t};er('');
+  const addr=$('sad').value.trim();
+  if(!addr)return er(sel.noaddr?'Describe cómo llegar a tu ubicación.':'Escribe la dirección de entrega.');
+  if(sel.dt==='intermunicipal'&&!sel.muni)return er('Elige el municipio.');
+  const barrio=sel.dt==='intermunicipal'?sel.muni.name:$('sba').value;
+  if(!barrio)return er('Elige tu barrio.');
+  if(sel.dt!=='intermunicipal'&&(cfg.bloq.barrios||[]).some(x=>String(x).trim().toLowerCase()===barrio.trim().toLowerCase()))return er('Esta tienda no hace domicilios a tu barrio por ahora.');
+  if(!pinLL)return er('Marca en el mapa dónde entregamos (toca el mapa o usa «Usar mi ubicación»).');
+  $('sgo').disabled=true;const t=totales();
+  const row={store_id:ID,customer_id:user.id,barrio,delivery_type:sel.dt,dest_municipio:sel.dt==='intermunicipal'?sel.muni.name:null,items:lines(),total:t.t,address:(sel.noaddr?'Sin dirección: ':'')+addr,dest_lat:pinLL.lat,dest_lng:pinLL.lng,payment_method:sel.pay};
+  if(sel.coupon)row.coupon_code=sel.coupon.code;
+  const {data,error}=await sb.from('orders').insert(row).select('id').single();
+  $('sgo').disabled=false;
+  if(error)return er(error.message);
+  cart={};guardaCart();barra();refrescar();
+  if(sel.pay==='electronic')return pagar(data.id);
+  modal('<h3>¡Pedido enviado!</h3><p>El comercio ya lo recibió. Sigue tu pedido en vivo y consulta su estado en la app Cerquita Domicilios con este mismo correo.</p><a class="btn g" style="width:100%;display:block" target="_blank" rel="noopener" href="'+APP+'">Abrir la app</a><button class="btn s" id="cx" style="width:100%;margin-top:8px">Cerrar</button>');$('cx').onclick=cerrar;
+}
+async function pagar(oid){
+  modal('<h3>Preparando tu pago…</h3><div class="m">Un momento.</div>');
+  const {data,error}=await sb.functions.invoke('wompi-create-payment',{body:{order_id:oid}});
+  if(error||!data||!data.checkout_url){let msg=(error&&error.message)||'Intenta de nuevo desde la app, en Pedidos.';try{const j=await error.context.json();msg=j.error||msg}catch(e){}return modal('<h3>No se pudo abrir el pago</h3><p>'+esc(msg)+'</p><p class="m">Tu pedido quedó guardado: puedes pagarlo desde la app, en Pedidos.</p><button class="btn s" id="cx" style="width:100%">Cerrar</button>'),$('cx').onclick=cerrar}
+  modal('<h3>Paga tu pedido</h3><p>Abre la página segura de Wompi para pagar con tarjeta, PSE o Nequi. Cuando pagues, esta ventana se actualiza sola.</p><a class="btn g" id="pw" style="width:100%;display:block" target="_blank" rel="noopener" href="'+esc(data.checkout_url)+'">Pagar ahora</a><div class="m" id="pst" style="margin-top:10px">Esperando la confirmación de tu pago…</div><button class="btn s" id="cx" style="width:100%;margin-top:8px">Cerrar</button>');
+  $('cx').onclick=()=>{clearInterval(tm);cerrar()};
+  const tm=setInterval(async()=>{const {data:o}=await sb.from('orders').select('status').eq('id',oid).maybeSingle();if(!o)return;if(o.status!=='awaiting_payment'){clearInterval(tm);if(o.status==='cancelled'){$('pst').innerHTML='<b style="color:#B3261E">El pedido se canceló.</b>'}else{$('pst').innerHTML='<b style="color:#14703A">¡Pago confirmado! El comercio ya recibió tu pedido.</b>';$('pw').style.display='none'}}},4000);
+}
+(async()=>{
+  let raw=new URLSearchParams(location.search).get('c')||'';
+  if(!raw){const segs=location.pathname.split('/').filter(Boolean);if(segs[0]==='cerquita-web')segs.shift();const f=segs[0]||'';if(f&&!/\.html?$/i.test(f)){try{raw=decodeURIComponent(f)}catch(e){raw=f}}}
+  raw=raw.trim().toLowerCase();
+  if(/^[0-9a-f-]{36}$/.test(raw))ID=raw;
+  else if(/^[a-z0-9-]{3,40}$/.test(raw)){const {data:sid}=await sb.rpc('store_by_slug',{p_slug:raw});ID=sid||''}
+  if(!ID){$('root').innerHTML='<div class="errp">No encontramos esta tienda. Revisa que el enlace esté bien escrito.</div>';return}
+  if(!(await cargar())){$('root').innerHTML='<div class="errp">No encontramos esta tienda.</div>';return}
+  document.title=D.nombre+' · Cerquita Domicilios';
+  try{cart=JSON.parse(sessionStorage.getItem('cart-'+ID)||'{}')}catch(e){cart={}}
+  await cargarSesion();pintaTodo();
+})();
+</script></body></html>

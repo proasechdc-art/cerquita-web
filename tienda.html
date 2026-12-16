@@ -97,7 +97,7 @@ function pintaTodo(){
   const promos=(D.promos||[]).map(p=>'<div class="promo"><b>'+(p.tipo==='percent'?p.valor+'% de descuento':money(p.valor)+' de descuento')+'</b><span>'+(p.minimo?'En compras desde '+money(p.minimo)+'. ':'')+'Usa el código <b>'+esc(p.codigo)+'</b> al hacer tu pedido. Válido hasta el '+new Date(p.hasta).toLocaleDateString('es-CO',{timeZone:'America/Bogota',day:'numeric',month:'long'})+'.</span><button class="btn o sm" data-cp="'+esc(p.codigo)+'">Copiar código</button></div>').join('');
   const resenas=(D.resenas||[]).map(r=>'<div class="rv">'+estrellas(r.estrellas||0)+' <span class="m">'+esc(r.nombre||'Cliente')+'</span><div>'+esc(r.comentario||'')+'</div></div>').join('');
   $('root').innerHTML='<div class="hd"'+(okUrl(D.portada)?' style="background-image:url(\''+esc(okUrl(D.portada)).replace(/'/g,'%27')+'\')"':'')+'><div class="hr1">'+(okUrl(D.imagen)?'<img class="lg" src="'+esc(okUrl(D.imagen))+'" alt="">':'<div class="lg">'+ini+'</div>')+'<div><h1>'+esc(D.nombre)+'</h1>'+(D.eslogan?'<p style="font-size:16px">'+esc(D.eslogan)+'</p>':'')+'<p>'+esc(CAT[D.categoria]||D.categoria||'')+(D.direccion?' · '+esc(D.direccion):'')+'</p><span class="bd '+(D.abierto?'on':'off')+'">'+(D.abierto?'Abierto':'Cerrado ahora')+'</span> <span style="font-size:13px;color:#CFEBE1">'+esc(hoyTxt())+'</span>'+(cal.total?' <span style="margin-left:6px">'+estrellas(cal.promedio)+' <small>'+cal.promedio+' ('+cal.total+')</small></span>':'')+'</div></div>'+
-   '<div class="acts"><a class="btn g" href="#menu">Pedir ahora</a>'+(wa?'<a class="btn w" target="_blank" rel="noopener" href="https://wa.me/'+wa+'?text='+encodeURIComponent('Hola, vi tu tienda en Cerquita y quiero hacer un pedido')+'">WhatsApp</a><a class="btn l" href="tel:+'+wa+'">Llamar</a>':'')+(maps?'<a class="btn l" target="_blank" rel="noopener" href="'+maps+'">Cómo llegar</a>':'')+'</div></div>'+
+   '<div class="acts"><a class="btn g" href="#menu">Pedir ahora</a>'+(wa?'<a class="btn w" target="_blank" rel="noopener" href="https://wa.me/'+wa+'?text='+encodeURIComponent('Hola, vi tu tienda en Cerquita y quiero hacer un pedido')+'">WhatsApp</a><a class="btn l" href="tel:+'+wa+'">Llamar</a>':'')+(fb?'<a class="btn" style="background:#1877F2" target="_blank" rel="noopener" href="'+esc(fb)+'">Facebook</a>':'')+(ig?'<a class="btn" style="background:linear-gradient(45deg,#F09433,#DC2743,#BC1888)" target="_blank" rel="noopener" href="'+esc(ig)+'">Instagram</a>':'')+(tk?'<a class="btn" style="background:#111" target="_blank" rel="noopener" href="'+esc(tk)+'">TikTok</a>':'')+(web?'<a class="btn l" target="_blank" rel="noopener" href="'+esc(web)+'">Sitio web</a>':'')+(maps?'<a class="btn l" target="_blank" rel="noopener" href="'+maps+'">Cómo llegar</a>':'')+'</div></div>'+
    (promos?'<div class="sec">'+promos+'</div>':'')+
    '<div class="sec" id="dsec"><h2>'+((D.productos||[]).some(p=>p.destacado)?'Destacados':'Los más pedidos')+'</h2><div class="grid" id="dst"></div></div>'+
    (D.sobre?'<div class="sec"><h2>Sobre nosotros</h2><div style="white-space:pre-line">'+esc(D.sobre)+'</div></div>':(D.descripcion?'<div class="sec"><h2>Sobre nosotros</h2><div>'+esc(D.descripcion)+'</div></div>':''))+
@@ -204,8 +204,12 @@ async function pagar(oid){
   const tm=setInterval(async()=>{const {data:o}=await sb.from('orders').select('status').eq('id',oid).maybeSingle();if(!o)return;if(o.status!=='awaiting_payment'){clearInterval(tm);if(o.status==='cancelled'){$('pst').innerHTML='<b style="color:#B3261E">El pedido se canceló.</b>'}else{$('pst').innerHTML='<b style="color:#14703A">¡Pago confirmado! El comercio ya recibió tu pedido.</b>';$('pw').style.display='none'}}},4000);
 }
 (async()=>{
-  ID=new URLSearchParams(location.search).get('c')||'';
-  if(!/^[0-9a-f-]{36}$/i.test(ID)){$('root').innerHTML='<div class="errp">Este enlace de tienda no es válido.</div>';return}
+  let raw=new URLSearchParams(location.search).get('c')||'';
+  if(!raw){const segs=location.pathname.split('/').filter(Boolean);if(segs[0]==='cerquita-web')segs.shift();const f=segs[0]||'';if(f&&!/\.html?$/i.test(f)){try{raw=decodeURIComponent(f)}catch(e){raw=f}}}
+  raw=raw.trim().toLowerCase();
+  if(/^[0-9a-f-]{36}$/.test(raw))ID=raw;
+  else if(/^[a-z0-9-]{3,40}$/.test(raw)){const {data:sid}=await sb.rpc('store_by_slug',{p_slug:raw});ID=sid||''}
+  if(!ID){$('root').innerHTML='<div class="errp">No encontramos esta tienda. Revisa que el enlace esté bien escrito.</div>';return}
   if(!(await cargar())){$('root').innerHTML='<div class="errp">No encontramos esta tienda.</div>';return}
   document.title=D.nombre+' · Cerquita Domicilios';
   try{cart=JSON.parse(sessionStorage.getItem('cart-'+ID)||'{}')}catch(e){cart={}}
