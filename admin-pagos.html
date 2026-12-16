@@ -23,7 +23,7 @@ const money=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-CO');
 const fdt=s=>s?new Date(s).toLocaleString('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
 const cuentaTxt=a=>a?(a.kind==='banco'?(a.bank_name||'Banco')+' '+(a.account_type||''):a.kind==='nequi'?'Nequi':'Daviplata'):'—';
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
-let Q=null,tab='pend';
+let Q=null,tab='pend',FS=null;
 async function ver(path){const {data}=await sb.storage.from('pagos').createSignedUrl(path,300);if(data&&data.signedUrl)window.open(data.signedUrl,'_blank','noopener');else toast('No pude abrir el archivo')}
 async function entrar(){
   $('lerr').textContent='';const {error}=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});
@@ -36,7 +36,7 @@ async function arrancar(){
   if(!p||p.role!=='admin'){await sb.auth.signOut();$('lerr').textContent='Esta cuenta no es de administrador';return}
   $('login').style.display='none';$('app').style.display='block';await cargar();
 }
-async function cargar(){const {data,error}=await sb.rpc('admin_payout_queue');if(error)return toast(error.message);Q=data;pintar()}
+async function cargar(){const {data,error}=await sb.rpc('admin_payout_queue');if(error)return toast(error.message);Q=data;const f=await sb.from('finance_settings').select('*').eq('id',1).maybeSingle();FS=f.data;pintar()}
 function pintar(){
   const S=Q.solicitudes,C=Q.cuentas;
   const n={pend:S.filter(x=>x.status==='SOLICITADA').length,pagar:S.filter(x=>x.status==='APROBADA').length,hist:0,cta:C.filter(x=>x.status==='PENDIENTE').length};
@@ -54,7 +54,7 @@ function pintar(){
   }else if(tab==='cta'){
     const L=C.filter(x=>x.status==='PENDIENTE');
     h=L.length?L.map(x=>'<div class="card"><div class="row"><div><b>'+esc(x.nombre)+'</b> <span class="muted">· '+(x.role==='repartidor'?'Repartidor':'Comercio')+'</span><div class="muted">'+esc(cuentaTxt(x))+' <b>'+esc(x.account_number)+'</b></div><div class="muted">Titular: '+esc(x.holder_name)+' · Doc. '+esc(x.holder_doc)+' · '+(x.holder_relation==='responsable'?'Persona responsable':'Titular')+'</div><button class="btn s" style="margin-top:6px" data-vp="'+esc(x.proof_path)+'">Ver comprobante de la cuenta</button></div><div style="display:flex;gap:8px"><button class="btn" data-va="'+x.owner_id+'">Verificar</button><button class="btn r" data-ra="'+x.owner_id+'">Rechazar</button></div></div></div>').join(''):'<div class="card muted">No hay cuentas pendientes.</div>';
-  }else h='<div class="card" style="max-width:420px"><h3 style="margin-top:0">Reglas para reclamar</h3><label>Monto mínimo (pesos)</label><input id="amin" type="number" min="0" value="'+Q.ajustes.min_amount+'"><label>Máximo de solicitudes por día</label><input id="amax" type="number" min="1" value="'+Q.ajustes.max_per_day+'"><button class="btn" id="asv">Guardar</button></div>';
+  }else h='<div class="card" style="max-width:420px"><h3 style="margin-top:0">Tarifas y comisiones</h3><label>Comisión al comercio (% de los productos)</label><input id="fcm" type="number" step="0.1" min="0" max="50" value="'+(FS?FS.commission_pct:'')+'"><label>Valor del domicilio normal (pesos)</label><input id="ffe" type="number" min="0" value="'+(FS?FS.courier_fee:'')+'"><label>Comisión al repartidor (% del domicilio)</label><input id="fcc" type="number" step="0.1" min="0" max="50" value="'+(FS?FS.courier_commission_pct:'')+'"><div class="muted" style="margin-bottom:8px">Aplica solo a pedidos nuevos.</div><button class="btn" id="fsv">Guardar tarifas</button></div><div class="card" style="max-width:420px"><h3 style="margin-top:0">Reglas para reclamar</h3><label>Monto mínimo (pesos)</label><input id="amin" type="number" min="0" value="'+Q.ajustes.min_amount+'"><label>Máximo de solicitudes por día</label><input id="amax" type="number" min="1" value="'+Q.ajustes.max_per_day+'"><button class="btn" id="asv">Guardar</button></div>';
   $('view').innerHTML=h;
   document.querySelectorAll('[data-vp]').forEach(b=>b.onclick=()=>ver(b.dataset.vp));
   document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=async()=>{b.disabled=true;const {error}=await sb.rpc('admin_decide_payout',{p_req:b.dataset.ap,p_ok:true});if(error){b.disabled=false;return toast(error.message)}toast('Aprobada. Recibo generado: ahora págala desde tu banco');tab='pagar';cargar()});
@@ -65,6 +65,7 @@ function pintar(){
     const {error}=await sb.rpc('admin_mark_payout_paid',{p_req:id,p_ref:$('rf'+id).value,p_proof:path});if(error){b.disabled=false;return toast(error.message)}toast('Marcado como pagado. Ya aparece en la cuenta del destinatario');tab='hist';cargar()});
   document.querySelectorAll('[data-va]').forEach(b=>b.onclick=async()=>{const {error}=await sb.rpc('verify_payout_account',{p_owner:b.dataset.va,p_ok:true});if(error)return toast(error.message);cargar()});
   document.querySelectorAll('[data-ra]').forEach(b=>b.onclick=async()=>{const r=prompt('Motivo del rechazo');if(!r)return;const {error}=await sb.rpc('verify_payout_account',{p_owner:b.dataset.ra,p_ok:false,p_reason:r});if(error)return toast(error.message);cargar()});
+  const fv=$('fsv');if(fv)fv.onclick=async()=>{if(!confirm('¿Cambiar las tarifas? Aplica a los pedidos nuevos.'))return;const {error}=await sb.rpc('set_finance_settings',{p_commission:+$('fcm').value,p_fee:Math.round(+$('ffe').value),p_courier_commission:+$('fcc').value});if(error)return toast(error.message);toast('Tarifas guardadas');cargar()};
   const sv=$('asv');if(sv)sv.onclick=async()=>{const {error}=await sb.from('payout_settings').update({min_amount:+$('amin').value,max_per_day:Math.max(1,+$('amax').value||1)}).eq('id',1);if(error)return toast(error.message);toast('Guardado');cargar()};
 }
 $('lgo').onclick=entrar;$('pw').onkeydown=e=>{if(e.key==='Enter')entrar()};$('rf').onclick=cargar;
