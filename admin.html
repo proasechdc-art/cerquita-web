@@ -22,11 +22,15 @@ main{padding:20px;max-width:1200px;margin:0 auto}h2{margin:4px 0 14px;color:var(
 .fila{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.fila label{display:block;font-size:13px;color:#556}.fila input,.fila select{width:auto;min-width:140px}
 .aviso{position:fixed;top:14px;right:14px;padding:12px 16px;border-radius:12px;color:#fff;font-weight:600;z-index:9;max-width:340px}.aviso.ok{background:var(--green)}.aviso.mal{background:#D32F2F}
 small.h{font-weight:400;color:#66757f}
+.pg .btn{border:0;border-radius:10px;background:var(--green);color:#fff;font-weight:700;padding:9px 14px;cursor:pointer}.pg .btn.s{background:#E3EAEE;color:#1b2a33}.pg .btn.r{background:#C53030}.pg .btn:disabled{opacity:.5}
+.pg .tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}.pg .tab{border:1px solid #E5E9EC;background:#fff;color:#1b2a33;border-radius:16px;padding:7px 14px;font-weight:700;cursor:pointer}.pg .tab.on{background:#E8F6EE;border-color:var(--green);color:#0E8F5B}
+.pg .muted{color:#66757f;font-size:13px}.pg .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}.pg .amt{font-size:22px;font-weight:800;color:#0E8F5B}.pg .tag{font-weight:700;font-size:13px}
 </style></head><body>
 <div id="aviso" class="aviso" hidden></div>
 <div id="login" class="centro"><form class="caja" id="fl"><h1>Cerquita</h1><p>Panel de administración</p>
 <input id="em" type="email" placeholder="Correo" autocomplete="username" required><input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password" required>
 <button style="width:100%;margin-top:8px">Entrar</button><p id="le" class="err"></p></form></div>
-<div id="app" hidden><header><div><b>Cer<span>quita</span></b><small>Panel de administración</small></div><div><small id="quien"></small> <button class="gr" id="salir">Salir</button></div></header><nav id="tabs"></nav><main id="vista"></main></div>
+<div id="app" hidden><header><div><b>Cer<span>quita</span></b><small>Panel de administración</small></div><div><small id="quien"></small> <button class="gr" id="salir">Salir</button></div></header><nav id="tabs"></nav><main><div id="pgban"></div><div id="vista"></div></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="pagos.js"></script>
 <script src="panel.js"></script></body></html>

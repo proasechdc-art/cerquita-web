@@ -53,6 +53,7 @@ function filtrarPedidos() {
 }
 
 const VISTAS = {
+  async pagos() { return PagosAdmin.html(); },
   async resumen() {
     const [s, dias, est] = await Promise.all([rpc('admin_summary'), rpc('admin_daily_sales', { p_days: 14 }), rpc('admin_status_counts')]);
     if (!s) throw new Error('Esta cuenta no es administradora.');
@@ -115,17 +116,24 @@ ${c.status !== 'OPEN' ? `<p class="mut">Reembolso ${money(c.refund_amount)} · a
   async ajustes() {
     const { data: f, error } = await sb.from('finance_settings').select('*').eq('id', 1).maybeSingle();
     if (error) throw error;
-    return `<h2>Ajustes</h2><div class="card"><h3 style="margin-top:0">Tarifas</h3><div class="fila">
-<div><label>Comisión sobre productos (%)</label><input id="s-com" type="number" step="0.01" value="${esc(f.commission_pct)}"></div>
-<div><label>Valor del domicilio ($)</label><input id="s-fee" type="number" value="${esc(f.courier_fee)}"></div><button data-a="tarifas">Guardar tarifas</button></div>
-<p class="mut">Solo aplican a pedidos nuevos.</p></div>
+    return `<h2>Ajustes</h2><div class="card"><h3 style="margin-top:0">Tarifas, domicilio por distancia, recargos y reglas de pagos</h3>
+<p class="mut">Comisión a comercios y repartidores, mínimos por región, kilómetros, recargos (nocturno, hora pico, festivo, lluvia) y reglas para reclamar dinero se editan ahora en un solo lugar.</p>
+<button data-a="irTarifas">Abrir Pagos y emergencias › Ajustes</button></div>
 <div class="card"><h3 style="margin-top:0">Reglas de cancelación</h3><div class="fila">
 <div><label>Minutos para que el comercio acepte</label><input id="s-acc" type="number" value="${esc(f.accept_timeout_minutes)}"></div>
 <div><label>Minutos para completar el pago</label><input id="s-pay" type="number" value="${esc(f.payment_timeout_minutes)}"></div>
 <div><label>Minutos para conseguir repartidor</label><input id="s-cou" type="number" value="${esc(f.courier_timeout_minutes)}"></div>
 <div><label>Minutos de gracia tras aceptar</label><input id="s-gra" type="number" value="${esc(f.cancel_grace_minutes)}"></div>
 <div><label>El cliente cancela tras aceptar</label><select id="s-aft"><option value="false" ${f.client_cancel_after_accept ? '' : 'selected'}>No</option><option value="true" ${f.client_cancel_after_accept ? 'selected' : ''}>Sí</option></select></div>
-<button data-a="reglas">Guardar reglas</button></div></div>`;
+<button data-a="reglas">Guardar reglas</button></div></div>
+<div class="card"><h3 style="margin-top:0">Mi cuenta de administrador</h3>
+<p class="mut">Cuenta actual: <b>${esc(((await sb.auth.getSession()).data.session || { user: {} }).user.email || '')}</b></p>
+<div class="fila"><div><label>Contraseña actual</label><input id="c-act" type="password" autocomplete="current-password"></div>
+<div><label>Correo nuevo</label><input id="c-mail" type="email" placeholder="nuevo@correo.com"></div><button data-a="cuentaCorreo">Cambiar correo</button></div>
+<p class="mut">Te llegará un enlace de confirmación al correo nuevo (revisa también spam). El cambio solo se completa al abrir ese enlace.</p>
+<div class="fila" style="margin-top:10px"><div><label>Contraseña nueva (mínimo 8 caracteres)</label><input id="c-n1" type="password" autocomplete="new-password"></div>
+<div><label>Repite la contraseña nueva</label><input id="c-n2" type="password" autocomplete="new-password"></div><button data-a="cuentaClave">Cambiar contraseña</button></div>
+</div>`;
   },
   async auditoria() {
     const { data, error } = await sb.from('audit_log').select('*').order('id', { ascending: false }).limit(200);
@@ -135,13 +143,14 @@ ${c.status !== 'OPEN' ? `<p class="mut">Reembolso ${money(c.refund_amount)} · a
     ], data || [])}`;
   },
 };
-const TABS = [['resumen', 'Resumen'], ['pedidos', 'Pedidos'], ['dinero', 'Dinero'], ['reclamos', 'Reclamos'], ['gente', 'Usuarios y comercios'], ['ajustes', 'Ajustes'], ['auditoria', 'Auditoría']];
+const TABS = [['resumen', 'Resumen'], ['pedidos', 'Pedidos'], ['dinero', 'Dinero'], ['pagos', 'Pagos y emergencias'], ['reclamos', 'Reclamos'], ['gente', 'Usuarios y comercios'], ['ajustes', 'Ajustes'], ['auditoria', 'Auditoría']];
 
+function irA(k) { cargar(k); }
 async function cargar(k) {
   tabActual = k;
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.t === k));
   const v = $('#vista'); v.innerHTML = '<p class="mut">Cargando…</p>';
-  try { v.innerHTML = await VISTAS[k](); } catch (e) { v.innerHTML = `<p class="err">${esc(e.message || e)}</p>`; }
+  try { v.innerHTML = await VISTAS[k](); if (k === 'pagos') { PagosAdmin.bind(); PagosAdmin.init(); } } catch (e) { v.innerHTML = `<p class="err">${esc(e.message || e)}</p>`; }
 }
 async function hacer(p, ok) {
   try { await p; aviso(ok); await cargar(tabActual); } catch (e) { aviso(e.message || String(e), true); }
@@ -160,6 +169,38 @@ const A = {
     if (!confirm(m > 0 ? `¿Aprobar un reembolso de ${money(m)}?` : '¿Rechazar este reclamo?')) return;
     hacer(rpc('resolve_claim', { p_claim: d.id, p_refund: m, p_fault: m > 0 ? $('#f-' + d.id).value : 'none', p_note: $('#n-' + d.id).value.trim() || null }), 'Decisión guardada');
   },
+  async cuentaCorreo() {
+    const act = $('#c-act').value, nuevo = $('#c-mail').value.trim();
+    if (!act) return aviso('Escribe tu contraseña actual', true);
+    if (!/^\S+@\S+\.\S+$/.test(nuevo)) return aviso('Escribe un correo válido', true);
+    if (!confirm('¿Cambiar el correo de administrador a ' + nuevo + '?')) return;
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      const ver = await sb.auth.signInWithPassword({ email: session.user.email, password: act });
+      if (ver.error) return aviso('La contraseña actual no es correcta', true);
+      const { error } = await sb.auth.updateUser({ email: nuevo });
+      if (error) return aviso(error.message, true);
+      aviso('Listo. Abre el enlace que te enviamos a ' + nuevo + ' para confirmar el cambio.');
+      $('#c-act').value = ''; $('#c-mail').value = '';
+    } catch (e) { aviso(e.message || String(e), true); }
+  },
+  async cuentaClave() {
+    const act = $('#c-act').value, a = $('#c-n1').value, b = $('#c-n2').value;
+    if (!act) return aviso('Escribe tu contraseña actual', true);
+    if (a.length < 8) return aviso('La contraseña nueva debe tener al menos 8 caracteres', true);
+    if (a !== b) return aviso('Las contraseñas nuevas no coinciden', true);
+    if (!confirm('¿Cambiar tu contraseña de administrador?')) return;
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      const ver = await sb.auth.signInWithPassword({ email: session.user.email, password: act });
+      if (ver.error) return aviso('La contraseña actual no es correcta', true);
+      const { error } = await sb.auth.updateUser({ password: a });
+      if (error) return aviso(error.message, true);
+      aviso('Contraseña cambiada. Úsala la próxima vez que entres.');
+      ['#c-act', '#c-n1', '#c-n2'].forEach((i) => { $(i).value = ''; });
+    } catch (e) { aviso(e.message || String(e), true); }
+  },
+  irTarifas() { PagosAdmin.sub('aj'); cargar('pagos'); },
   tarifas() { if (confirm('¿Cambiar las tarifas?')) hacer(rpc('set_finance_settings', { p_commission: parseFloat($('#s-com').value), p_fee: parseInt($('#s-fee').value, 10) }), 'Tarifas actualizadas'); },
   reglas() {
     if (!confirm('¿Cambiar las reglas de cancelación?')) return;
@@ -178,6 +219,7 @@ async function iniciar() {
   $('#login').hidden = true; $('#app').hidden = false; $('#quien').textContent = session.user.email;
   $('#tabs').innerHTML = TABS.map(([k, t]) => `<a data-t="${k}">${t}</a>`).join('');
   document.querySelectorAll('nav a').forEach((a) => { a.onclick = () => cargar(a.dataset.t); });
+  PagosAdmin.start();
   cargar('resumen');
 }
 $('#fl').addEventListener('submit', async (e) => {
@@ -186,5 +228,5 @@ $('#fl').addEventListener('submit', async (e) => {
   if (error) { $('#le').textContent = 'Correo o contraseña incorrectos.'; return; }
   iniciar();
 });
-$('#salir').addEventListener('click', async () => { await sb.auth.signOut(); mostrarLogin(); });
+$('#salir').addEventListener('click', async () => { PagosAdmin.stop(); await sb.auth.signOut(); mostrarLogin(); });
 iniciar();
