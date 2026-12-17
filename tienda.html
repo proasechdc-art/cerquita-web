@@ -146,11 +146,34 @@ async function datosCfg(){
   const [f,r,m,b,bl]=await Promise.all([sb.from('finance_settings').select('courier_fee').eq('id',1).maybeSingle(),sb.from('delivery_rates').select('key,amount'),sb.from('municipios').select('id,name,region,fee').eq('active',true).neq('name','Quibdó').order('sort'),sb.from('barrios').select('name,zones(name)').eq('active',true).order('name'),sb.rpc('store_delivery_blocks',{p_store:ID})]);
   cfg={fee:(f.data&&f.data.courier_fee)||0,grande:((r.data||[]).find(x=>x.key==='grande')||{}).amount,munis:m.data||[],barrios:b.data||[],bloq:bl.data||{barrios:[],zonas:[]}};return cfg;
 }
-const feeAct=()=>sel.dt==='grande'?(cfg.grande!=null?cfg.grande:cfg.fee):sel.dt==='intermunicipal'?(sel.muni?sel.muni.fee:0):cfg.fee;
+let qt=null,qseq=0;
+const feeAct=()=>qt&&qt.fee!=null?qt.fee:(sel.dt==='grande'?(cfg.grande!=null?cfg.grande:cfg.fee):sel.dt==='intermunicipal'?(sel.muni?sel.muni.fee:0):cfg.fee);
+async function cotiza(){
+  const my=++qseq;
+  if(sel.dt==='intermunicipal'&&!sel.muni){qt=null;if(window.__res)window.__res();return null}
+  const {data,error}=await sb.rpc('delivery_quote',{p_store:ID,p_lat:pinLL?pinLL.lat:null,p_lng:pinLL?pinLL.lng:null,p_type:sel.dt,p_muni:sel.dt==='intermunicipal'&&sel.muni?sel.muni.name:null});
+  if(my!==qseq)return qt;
+  qt=(!error&&data&&data.fee!=null)?data:null;if(window.__res)window.__res();return qt;
+}
+function desgloseFee(){
+  if(!qt||qt.type!=='normal')return '';
+  const r=(a,b,c)=>'<div class="row2" style="font-size:12px;padding-left:12px;color:'+(c||'#667')+'"><span>'+a+'</span><span>'+b+'</span></div>';
+  let h='';
+  if(qt.km!=null)h+='<div style="font-size:12px;padding-left:12px;color:#667">Distancia aproximada: '+String(qt.km).replace('.',',')+' km</div>';
+  if(qt.base!=null)h+=r('Tarifa base',money(qt.base));
+  if(qt.distance>0)h+=r('Distancia',money(qt.distance));
+  if(qt.night>0)h+=r('Recargo nocturno','+'+money(qt.night),'#B45309');
+  if(qt.peak>0)h+=r('Hora de mucha demanda','+'+money(qt.peak),'#B45309');
+  if(qt.holiday>0)h+=r('Domingo / festivo','+'+money(qt.holiday),'#B45309');
+  if(qt.rain>0)h+=r('Lluvia fuerte','+'+money(qt.rain),'#B45309');
+  if(qt.capped)h+=r('Tope máximo de recargos','-'+money(qt.night+qt.peak+qt.holiday+qt.rain-qt.surcharge),'#0E7AC4');
+  if(qt.surcharge>0)h+='<div style="font-size:11px;padding-left:12px;color:#667">Los recargos van para el repartidor.</div>';
+  return h;
+}
 function totales(){const s=subtotal(),f=feeAct(),d=sel.coupon?sel.coupon.discount:0;return {s,f,d,t:s+f-d}}
 async function formPedido(){
   modal('<div class="m">Cargando…</div>');await datosCfg();
-  sel={dt:'normal',muni:null,pay:'cash',coupon:null,noaddr:false};pinLL=null;
+  sel={dt:'normal',muni:null,pay:'cash',coupon:null,noaddr:false};pinLL=null;qt=null;
   const bar=cfg.barrios.map(b=>'<option value="'+esc(b.name)+'">'+esc(b.name)+(b.zones&&b.zones.name?' · '+esc(b.zones.name):'')+'</option>').join('');
   const bl=[...(cfg.bloq.zonas||[]).map(z=>'zona '+z),...(cfg.bloq.barrios||[])];
   modal('<h3>Tu pedido</h3><div id="res"></div><label>Tipo de entrega</label><div class="seg" id="sdt"><button data-t="normal" class="on">Normal</button>'+(cfg.grande!=null?'<button data-t="grande">Carro grande ('+money(cfg.grande)+')</button>':'')+(cfg.munis.length?'<button data-t="intermunicipal">Otro municipio</button>':'')+'</div><div id="smw" style="display:none"><label>Municipio</label><select id="smu"><option value="">Elige el municipio</option>'+cfg.munis.map(m=>'<option value="'+m.id+'">'+esc(m.name)+(m.region?' · '+esc(m.region):'')+' · '+money(m.fee)+'</option>').join('')+'</select></div>'+
@@ -160,16 +183,16 @@ async function formPedido(){
    '<label>Método de pago</label><div class="seg" id="spy"><button data-p="cash" class="on">Efectivo</button><button data-p="electronic">Pago electrónico</button></div><div class="m" id="spt">Pagas en efectivo al recibir tu pedido.</div>'+
    '<div class="err" id="serr"></div><button class="btn g" id="sgo" style="width:100%;margin-top:8px">Confirmar pedido</button><button class="btn s" id="cx" style="width:100%;margin-top:8px">Seguir mirando</button>');
   $('cx').onclick=cerrar;
-  const res=()=>{const t=totales();$('res').innerHTML=lines().map(l=>'<div class="row2"><span>'+l.qty+'× '+esc(l.name)+'</span><span>'+money(l.price*l.qty)+'</span></div>').join('')+'<div class="row2"><span>Subtotal</span><span>'+money(t.s)+'</span></div><div class="row2"><span>Domicilio</span><span>'+money(t.f)+'</span></div>'+(t.d?'<div class="row2" style="color:#B45309"><span>Descuento</span><span>-'+money(t.d)+'</span></div>':'')+'<div class="row2 t"><span>Total a pagar</span><span>'+money(t.t)+'</span></div>'};res();
-  document.querySelectorAll('#sdt [data-t]').forEach(b=>b.onclick=()=>{sel.dt=b.dataset.t;document.querySelectorAll('#sdt [data-t]').forEach(x=>x.classList.toggle('on',x===b));$('smw').style.display=sel.dt==='intermunicipal'?'block':'none';$('sbw').style.display=sel.dt==='intermunicipal'?'none':'block';if(sel.dt!=='intermunicipal')sel.muni=null;sel.coupon=null;$('scm').textContent='';res()});
-  $('smu').onchange=()=>{sel.muni=cfg.munis.find(m=>String(m.id)===$('smu').value)||null;res()};
+  const res=()=>{const t=totales();$('res').innerHTML=lines().map(l=>'<div class="row2"><span>'+l.qty+'× '+esc(l.name)+'</span><span>'+money(l.price*l.qty)+'</span></div>').join('')+'<div class="row2"><span>Subtotal</span><span>'+money(t.s)+'</span></div><div class="row2"><span>Domicilio</span><span>'+money(t.f)+'</span></div>'+desgloseFee()+(t.d?'<div class="row2" style="color:#B45309"><span>Descuento</span><span>-'+money(t.d)+'</span></div>':'')+'<div class="row2 t"><span>Total a pagar</span><span>'+money(t.t)+'</span></div>'};window.__res=res;res();cotiza();
+  document.querySelectorAll('#sdt [data-t]').forEach(b=>b.onclick=()=>{sel.dt=b.dataset.t;document.querySelectorAll('#sdt [data-t]').forEach(x=>x.classList.toggle('on',x===b));$('smw').style.display=sel.dt==='intermunicipal'?'block':'none';$('sbw').style.display=sel.dt==='intermunicipal'?'none':'block';if(sel.dt!=='intermunicipal')sel.muni=null;sel.coupon=null;$('scm').textContent='';res();cotiza()});
+  $('smu').onchange=()=>{sel.muni=cfg.munis.find(m=>String(m.id)===$('smu').value)||null;res();cotiza()};
   document.querySelectorAll('#spy [data-p]').forEach(b=>b.onclick=()=>{sel.pay=b.dataset.p;document.querySelectorAll('#spy [data-p]').forEach(x=>x.classList.toggle('on',x===b));$('spt').textContent=sel.pay==='electronic'?'Se abrirá la página segura de Wompi para pagar con tarjeta, PSE o Nequi.':'Pagas en efectivo al recibir tu pedido.'});
   $('sna').onchange=()=>{sel.noaddr=$('sna').checked;$('sad').placeholder=sel.noaddr?'Cómo llegar (ej: casa azul, frente a la cancha)':'Tu dirección de entrega'};
   $('scb').onclick=async()=>{const c=$('scp').value.trim().toUpperCase();if(!c)return;const {data,error}=await sb.rpc('check_coupon',{p_code:c,p_store:ID,p_subtotal:subtotal()});if(error||!data||!data.ok){sel.coupon=null;$('scm').style.color='#B3261E';$('scm').textContent=(data&&data.message)||(error&&error.message)||'Cupón no válido';res();return}sel.coupon={code:c,discount:data.discount};$('scm').style.color='#14703A';$('scm').textContent='Cupón aplicado: '+(data.description||'')+' (-'+money(data.discount)+')';res()};
   // mapa
   const c0=D.lat!=null?[D.lat,D.lng]:[5.69,-76.65];
   pmap=L.map('pm').setView(c0,14);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(pmap);setTimeout(()=>pmap.invalidateSize(),200);
-  const poner=(a,b)=>{pinLL={lat:a,lng:b};if(pmk)pmk.setLatLng([a,b]);else{pmk=L.marker([a,b],{draggable:true}).addTo(pmap);pmk.on('dragend',()=>{const p=pmk.getLatLng();pinLL={lat:p.lat,lng:p.lng}})}$('pmt').textContent='Ubicación marcada. Puedes arrastrar el pin para ajustarla.'};
+  const poner=(a,b)=>{pinLL={lat:a,lng:b};if(pmk)pmk.setLatLng([a,b]);else{pmk=L.marker([a,b],{draggable:true}).addTo(pmap);pmk.on('dragend',()=>{const p=pmk.getLatLng();pinLL={lat:p.lat,lng:p.lng};cotiza()})}$('pmt').textContent='Ubicación marcada. Puedes arrastrar el pin para ajustarla.';cotiza()};
   pmap.on('click',e=>poner(e.latlng.lat,e.latlng.lng));
   $('gps').onclick=()=>{if(!navigator.geolocation)return $('pmt').textContent='Tu navegador no permite ubicación; toca el mapa.';navigator.geolocation.getCurrentPosition(p=>{poner(p.coords.latitude,p.coords.longitude);pmap.setView([p.coords.latitude,p.coords.longitude],17)},()=>{$('pmt').textContent='No pude ubicarte. Toca el mapa para marcar tu entrega.'},{enableHighAccuracy:true,timeout:10000})};
   $('sba').onchange=()=>er0();$('sad').oninput=()=>er0();
@@ -185,12 +208,15 @@ async function enviar(){
   if(!barrio)return er('Elige tu barrio.');
   if(sel.dt!=='intermunicipal'&&(cfg.bloq.barrios||[]).some(x=>String(x).trim().toLowerCase()===barrio.trim().toLowerCase()))return er('Esta tienda no hace domicilios a tu barrio por ahora.');
   if(!pinLL)return er('Marca en el mapa dónde entregamos (toca el mapa o usa «Usar mi ubicación»).');
-  $('sgo').disabled=true;const t=totales();
-  const row={store_id:ID,customer_id:user.id,barrio,delivery_type:sel.dt,dest_municipio:sel.dt==='intermunicipal'?sel.muni.name:null,items:lines(),total:t.t,address:(sel.noaddr?'Sin dirección: ':'')+addr,dest_lat:pinLL.lat,dest_lng:pinLL.lng,payment_method:sel.pay};
+  $('sgo').disabled=true;
+  const prev=qt?qt.fee:null;const q2=await cotiza();
+  if(prev!=null&&q2&&q2.fee!==prev){$('sgo').disabled=false;return er('El precio del domicilio cambió a '+money(q2.fee)+'. Revisa el resumen y vuelve a confirmar.')}
+  const t=totales();
+  const row={store_id:ID,customer_id:user.id,barrio,delivery_type:sel.dt,dest_municipio:sel.dt==='intermunicipal'?sel.muni.name:null,items:lines(),total:t.t,address:(sel.noaddr?'Sin dirección: ':'')+addr,dest_lat:pinLL.lat,dest_lng:pinLL.lng,payment_method:sel.pay,expected_fee:qt&&qt.fee!=null?qt.fee:null};
   if(sel.coupon)row.coupon_code=sel.coupon.code;
   const {data,error}=await sb.from('orders').insert(row).select('id').single();
   $('sgo').disabled=false;
-  if(error)return er(error.message);
+  if(error){const m=String(error.message||'').match(/PRECIO_CAMBIO:(\d+)/);if(m){await cotiza();return er('El precio del domicilio cambió a '+money(parseInt(m[1],10))+'. Revisa el resumen y vuelve a confirmar.')}return er(error.message)}
   cart={};guardaCart();barra();refrescar();
   if(sel.pay==='electronic')return pagar(data.id);
   modal('<h3>¡Pedido enviado!</h3><p>El comercio ya lo recibió. Sigue tu pedido en vivo y consulta su estado en la app Cerquita Domicilios con este mismo correo.</p><a class="btn g" style="width:100%;display:block" target="_blank" rel="noopener" href="'+APP+'">Abrir la app</a><button class="btn s" id="cx" style="width:100%;margin-top:8px">Cerrar</button>');$('cx').onclick=cerrar;
