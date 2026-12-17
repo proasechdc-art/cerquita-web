@@ -127,12 +127,14 @@ ${c.status !== 'OPEN' ? `<p class="mut">Reembolso ${money(c.refund_amount)} · a
 <div><label>El cliente cancela tras aceptar</label><select id="s-aft"><option value="false" ${f.client_cancel_after_accept ? '' : 'selected'}>No</option><option value="true" ${f.client_cancel_after_accept ? 'selected' : ''}>Sí</option></select></div>
 <button data-a="reglas">Guardar reglas</button></div></div>
 <div class="card"><h3 style="margin-top:0">Mi cuenta de administrador</h3>
-<p class="mut">Cuenta actual: <b>${esc(((await sb.auth.getSession()).data.session || { user: {} }).user.email || '')}</b></p>
-<div class="fila"><div><label>Contraseña actual</label><input id="c-act" type="password" autocomplete="current-password"></div>
-<div><label>Correo nuevo</label><input id="c-mail" type="email" placeholder="nuevo@correo.com"></div><button data-a="cuentaCorreo">Cambiar correo</button></div>
-<p class="mut">Te llegará un enlace de confirmación al correo nuevo (revisa también spam). El cambio solo se completa al abrir ese enlace.</p>
-<div class="fila" style="margin-top:10px"><div><label>Contraseña nueva (mínimo 8 caracteres)</label><input id="c-n1" type="password" autocomplete="new-password"></div>
-<div><label>Repite la contraseña nueva</label><input id="c-n2" type="password" autocomplete="new-password"></div><button data-a="cuentaClave">Cambiar contraseña</button></div>
+<p class="mut">Estás entrando como: <b>${esc(((await sb.auth.getSession()).data.session || { user: {} }).user.email || '')}</b></p>
+<label>Tu contraseña actual (se pide para cualquier cambio)</label><input id="c-act" type="password" autocomplete="current-password" style="max-width:340px">
+<h3>Cambiar mi correo</h3>
+<div class="fila"><div><label>Correo nuevo</label><input id="c-mail" type="email" placeholder="nuevo@correo.com"></div><button data-a="cuentaCorreo">Cambiar correo</button></div>
+<h3>Cambiar mi contraseña</h3>
+<div class="fila"><div><label>Contraseña nueva (mínimo 8 caracteres)</label><input id="c-n1" type="password" autocomplete="new-password"></div>
+<div><label>Repítela</label><input id="c-n2" type="password" autocomplete="new-password"></div><button data-a="cuentaClave">Cambiar contraseña</button></div>
+<p class="mut">Después de cambiar el correo o la contraseña tendrás que entrar de nuevo.</p>
 </div>`;
   },
   async auditoria() {
@@ -173,15 +175,10 @@ const A = {
     const act = $('#c-act').value, nuevo = $('#c-mail').value.trim();
     if (!act) return aviso('Escribe tu contraseña actual', true);
     if (!/^\S+@\S+\.\S+$/.test(nuevo)) return aviso('Escribe un correo válido', true);
-    if (!confirm('¿Cambiar el correo de administrador a ' + nuevo + '?')) return;
+    if (!confirm('¿Cambiar tu correo de administrador a ' + nuevo + '?')) return;
     try {
-      const { data: { session } } = await sb.auth.getSession();
-      const ver = await sb.auth.signInWithPassword({ email: session.user.email, password: act });
-      if (ver.error) return aviso('La contraseña actual no es correcta', true);
-      const { error } = await sb.auth.updateUser({ email: nuevo });
-      if (error) return aviso(error.message, true);
-      aviso('Listo. Abre el enlace que te enviamos a ' + nuevo + ' para confirmar el cambio.');
-      $('#c-act').value = ''; $('#c-mail').value = '';
+      await rpc('admin_change_my_email', { p_password: act, p_new: nuevo });
+      PagosAdmin.stop(); await sb.auth.signOut(); mostrarLogin('Correo cambiado. Entra con ' + nuevo + ' y tu contraseña.');
     } catch (e) { aviso(e.message || String(e), true); }
   },
   async cuentaClave() {
@@ -196,8 +193,7 @@ const A = {
       if (ver.error) return aviso('La contraseña actual no es correcta', true);
       const { error } = await sb.auth.updateUser({ password: a });
       if (error) return aviso(error.message, true);
-      aviso('Contraseña cambiada. Úsala la próxima vez que entres.');
-      ['#c-act', '#c-n1', '#c-n2'].forEach((i) => { $(i).value = ''; });
+      PagosAdmin.stop(); await sb.auth.signOut(); mostrarLogin('Contraseña cambiada. Entra con la contraseña nueva.');
     } catch (e) { aviso(e.message || String(e), true); }
   },
   irTarifas() { PagosAdmin.sub('aj'); cargar('pagos'); },
