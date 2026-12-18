@@ -127,14 +127,12 @@ ${c.status !== 'OPEN' ? `<p class="mut">Reembolso ${money(c.refund_amount)} · a
 <div><label>El cliente cancela tras aceptar</label><select id="s-aft"><option value="false" ${f.client_cancel_after_accept ? '' : 'selected'}>No</option><option value="true" ${f.client_cancel_after_accept ? 'selected' : ''}>Sí</option></select></div>
 <button data-a="reglas">Guardar reglas</button></div></div>
 <div class="card" id="cuentaCard"><h3 style="margin-top:0">Mi cuenta de administrador</h3>
-<p class="mut">Pon tus datos actuales y, abajo, los nuevos. Si solo quieres cambiar uno, deja el otro vacío.</p>
-<div class="fila" style="align-items:start"><div style="min-width:260px"><h3 style="margin-top:0">Datos actuales</h3>
-<label>Tu correo actual</label><input id="c-ea" type="email" autocomplete="username" value="${esc(((await sb.auth.getSession()).data.session || { user: {} }).user.email || '')}">
-<label>Tu contraseña actual</label><input id="c-act" type="password" autocomplete="current-password"></div>
-<div style="min-width:260px"><h3 style="margin-top:0">Datos nuevos</h3>
-<label>Tu correo nuevo</label><input id="c-mail" type="email" placeholder="nuevo@correo.com" autocomplete="off">
-<label>Tu contraseña nueva (mínimo 8 caracteres)</label><input id="c-n1" type="password" autocomplete="new-password"></div></div>
-<button data-a="cuentaCambiar" style="margin-top:8px">Cambiar mis datos</button>
+<p>Estás entrando como: <b>${esc(((await sb.auth.getUser()).data.user || {}).email || '')}</b></p>
+<div style="max-width:380px">
+<label>1. Tu contraseña de ahora</label><input id="c-act" type="password" autocomplete="current-password">
+<label>2. Correo nuevo <span class="mut">(déjalo vacío si no lo quieres cambiar)</span></label><input id="c-mail" type="email" placeholder="nuevo@correo.com" autocomplete="off">
+<label>3. Contraseña nueva <span class="mut">(déjala vacía si no la quieres cambiar)</span></label><input id="c-n1" type="password" autocomplete="new-password">
+<button data-a="cuentaCambiar" style="margin-top:10px">Guardar cambios</button></div>
 <div id="cuentaRes"></div>
 </div>`;
   },
@@ -173,17 +171,18 @@ const A = {
     hacer(rpc('resolve_claim', { p_claim: d.id, p_refund: m, p_fault: m > 0 ? $('#f-' + d.id).value : 'none', p_note: $('#n-' + d.id).value.trim() || null }), 'Decisión guardada');
   },
   async cuentaCambiar() {
-    const ea = $('#c-ea').value.trim(), act = $('#c-act').value, mail = $('#c-mail').value.trim(), pw = $('#c-n1').value;
-    if (!ea || !act) return aviso('Escribe tu correo y tu contraseña actuales', true);
+    const act = $('#c-act').value, mail = $('#c-mail').value.trim(), pw = $('#c-n1').value;
+    if (!act) return aviso('Escribe tu contraseña de ahora', true);
     if (!mail && !pw) return aviso('Escribe el correo nuevo, la contraseña nueva, o los dos', true);
     if (mail && !/^\S+@\S+\.\S+$/.test(mail)) return aviso('Escribe un correo nuevo válido', true);
     if (pw && pw.length < 8) return aviso('La contraseña nueva debe tener al menos 8 caracteres', true);
     if (!confirm('¿Cambiar tus datos de administrador?')) return;
     try {
-      await rpc('admin_change_my_credentials', { p_email_actual: ea, p_password_actual: act, p_email_nuevo: mail, p_password_nueva: pw });
+      const cur = ((await sb.auth.getUser()).data.user || {}).email || '';
+      await rpc('admin_change_my_credentials', { p_email_actual: '', p_password_actual: act, p_email_nuevo: mail, p_password_nueva: pw });
       PagosAdmin.stop();
       $('#cuentaRes').innerHTML = `<div class="card" style="background:#E8F7EE;margin-top:12px"><b>¡Listo! Estos son tus datos nuevos. Anótalos:</b>
-<div class="fila" style="margin-top:8px"><div><label>Tu nuevo correo</label><input readonly value="${esc(mail || ea)}" style="min-width:260px"></div>
+<div class="fila" style="margin-top:8px"><div><label>Tu nuevo correo</label><input readonly value="${esc(mail || cur)}" style="min-width:260px"></div>
 <div><label>Tu nueva contraseña</label><input id="c-ver" type="${pw ? 'password' : 'text'}" readonly value="${esc(pw || '(la misma de antes)')}" style="min-width:260px"></div></div>
 <button id="c-ent" style="margin-top:10px">Entrar de nuevo con estos datos</button></div>`;
       $('#c-ent').onclick = async () => { await sb.auth.signOut(); mostrarLogin('Entra con tu correo y contraseña nuevos.'); };
