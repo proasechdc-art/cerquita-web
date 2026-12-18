@@ -44,4 +44,4 @@ $('form').addEventListener('submit', async (e) => {
   if (error) { $('err').textContent = /different from the old/i.test(error.message) ? 'La nueva contraseña debe ser distinta a la anterior.' : 'No se pudo guardar. Pide un enlace nuevo e inténtalo de nuevo.'; $('btn').disabled = false; return; }
   await sb.auth.signOut(); ver('listo');
 });
-</script></body></html>
+</script><script src="ojo.js"></script></body></html>

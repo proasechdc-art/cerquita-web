@@ -126,15 +126,16 @@ ${c.status !== 'OPEN' ? `<p class="mut">Reembolso ${money(c.refund_amount)} · a
 <div><label>Minutos de gracia tras aceptar</label><input id="s-gra" type="number" value="${esc(f.cancel_grace_minutes)}"></div>
 <div><label>El cliente cancela tras aceptar</label><select id="s-aft"><option value="false" ${f.client_cancel_after_accept ? '' : 'selected'}>No</option><option value="true" ${f.client_cancel_after_accept ? 'selected' : ''}>Sí</option></select></div>
 <button data-a="reglas">Guardar reglas</button></div></div>
-<div class="card"><h3 style="margin-top:0">Mi cuenta de administrador</h3>
-<p class="mut">Estás entrando como: <b>${esc(((await sb.auth.getSession()).data.session || { user: {} }).user.email || '')}</b></p>
-<label>Tu contraseña actual (se pide para cualquier cambio)</label><input id="c-act" type="password" autocomplete="current-password" style="max-width:340px">
-<h3>Cambiar mi correo</h3>
-<div class="fila"><div><label>Correo nuevo</label><input id="c-mail" type="email" placeholder="nuevo@correo.com"></div><button data-a="cuentaCorreo">Cambiar correo</button></div>
-<h3>Cambiar mi contraseña</h3>
-<div class="fila"><div><label>Contraseña nueva (mínimo 8 caracteres)</label><input id="c-n1" type="password" autocomplete="new-password"></div>
-<div><label>Repítela</label><input id="c-n2" type="password" autocomplete="new-password"></div><button data-a="cuentaClave">Cambiar contraseña</button></div>
-<p class="mut">Después de cambiar el correo o la contraseña tendrás que entrar de nuevo.</p>
+<div class="card" id="cuentaCard"><h3 style="margin-top:0">Mi cuenta de administrador</h3>
+<p class="mut">Pon tus datos actuales y, abajo, los nuevos. Si solo quieres cambiar uno, deja el otro vacío.</p>
+<div class="fila" style="align-items:start"><div style="min-width:260px"><h3 style="margin-top:0">Datos actuales</h3>
+<label>Tu correo actual</label><input id="c-ea" type="email" autocomplete="username" value="${esc(((await sb.auth.getSession()).data.session || { user: {} }).user.email || '')}">
+<label>Tu contraseña actual</label><input id="c-act" type="password" autocomplete="current-password"></div>
+<div style="min-width:260px"><h3 style="margin-top:0">Datos nuevos</h3>
+<label>Tu correo nuevo</label><input id="c-mail" type="email" placeholder="nuevo@correo.com" autocomplete="off">
+<label>Tu contraseña nueva (mínimo 8 caracteres)</label><input id="c-n1" type="password" autocomplete="new-password"></div></div>
+<button data-a="cuentaCambiar" style="margin-top:8px">Cambiar mis datos</button>
+<div id="cuentaRes"></div>
 </div>`;
   },
   async auditoria() {
@@ -171,29 +172,22 @@ const A = {
     if (!confirm(m > 0 ? `¿Aprobar un reembolso de ${money(m)}?` : '¿Rechazar este reclamo?')) return;
     hacer(rpc('resolve_claim', { p_claim: d.id, p_refund: m, p_fault: m > 0 ? $('#f-' + d.id).value : 'none', p_note: $('#n-' + d.id).value.trim() || null }), 'Decisión guardada');
   },
-  async cuentaCorreo() {
-    const act = $('#c-act').value, nuevo = $('#c-mail').value.trim();
-    if (!act) return aviso('Escribe tu contraseña actual', true);
-    if (!/^\S+@\S+\.\S+$/.test(nuevo)) return aviso('Escribe un correo válido', true);
-    if (!confirm('¿Cambiar tu correo de administrador a ' + nuevo + '?')) return;
+  async cuentaCambiar() {
+    const ea = $('#c-ea').value.trim(), act = $('#c-act').value, mail = $('#c-mail').value.trim(), pw = $('#c-n1').value;
+    if (!ea || !act) return aviso('Escribe tu correo y tu contraseña actuales', true);
+    if (!mail && !pw) return aviso('Escribe el correo nuevo, la contraseña nueva, o los dos', true);
+    if (mail && !/^\S+@\S+\.\S+$/.test(mail)) return aviso('Escribe un correo nuevo válido', true);
+    if (pw && pw.length < 8) return aviso('La contraseña nueva debe tener al menos 8 caracteres', true);
+    if (!confirm('¿Cambiar tus datos de administrador?')) return;
     try {
-      await rpc('admin_change_my_email', { p_password: act, p_new: nuevo });
-      PagosAdmin.stop(); await sb.auth.signOut(); mostrarLogin('Correo cambiado. Entra con ' + nuevo + ' y tu contraseña.');
-    } catch (e) { aviso(e.message || String(e), true); }
-  },
-  async cuentaClave() {
-    const act = $('#c-act').value, a = $('#c-n1').value, b = $('#c-n2').value;
-    if (!act) return aviso('Escribe tu contraseña actual', true);
-    if (a.length < 8) return aviso('La contraseña nueva debe tener al menos 8 caracteres', true);
-    if (a !== b) return aviso('Las contraseñas nuevas no coinciden', true);
-    if (!confirm('¿Cambiar tu contraseña de administrador?')) return;
-    try {
-      const { data: { session } } = await sb.auth.getSession();
-      const ver = await sb.auth.signInWithPassword({ email: session.user.email, password: act });
-      if (ver.error) return aviso('La contraseña actual no es correcta', true);
-      const { error } = await sb.auth.updateUser({ password: a });
-      if (error) return aviso(error.message, true);
-      PagosAdmin.stop(); await sb.auth.signOut(); mostrarLogin('Contraseña cambiada. Entra con la contraseña nueva.');
+      await rpc('admin_change_my_credentials', { p_email_actual: ea, p_password_actual: act, p_email_nuevo: mail, p_password_nueva: pw });
+      PagosAdmin.stop();
+      $('#cuentaRes').innerHTML = `<div class="card" style="background:#E8F7EE;margin-top:12px"><b>¡Listo! Estos son tus datos nuevos. Anótalos:</b>
+<div class="fila" style="margin-top:8px"><div><label>Tu nuevo correo</label><input readonly value="${esc(mail || ea)}" style="min-width:260px"></div>
+<div><label>Tu nueva contraseña</label><input id="c-ver" type="${pw ? 'password' : 'text'}" readonly value="${esc(pw || '(la misma de antes)')}" style="min-width:260px"></div></div>
+<button id="c-ent" style="margin-top:10px">Entrar de nuevo con estos datos</button></div>`;
+      $('#c-ent').onclick = async () => { await sb.auth.signOut(); mostrarLogin('Entra con tu correo y contraseña nuevos.'); };
+      ['#c-act', '#c-mail', '#c-n1'].forEach((i) => { $(i).value = ''; });
     } catch (e) { aviso(e.message || String(e), true); }
   },
   irTarifas() { PagosAdmin.sub('aj'); cargar('pagos'); },
