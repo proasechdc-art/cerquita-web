@@ -29,8 +29,10 @@ small.h{font-weight:400;color:#66757f}
 <div id="aviso" class="aviso" hidden></div>
 <div id="login" class="centro"><form class="caja" id="fl"><h1>Cerquita</h1><p>Panel de administración</p>
 <input id="em" type="email" placeholder="Correo" autocomplete="username" required><input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password" required>
-<button style="width:100%;margin-top:8px">Entrar</button><p id="le" class="err"></p></form></div>
+<button style="width:100%;margin-top:8px">Entrar</button><p id="le" class="err"></p></form>
+<form class="caja" id="fm" hidden><h1>Cerquita</h1><p>Verificación en dos pasos</p><p style="font-size:13px;color:#66757f">Abre la app Google Authenticator en tu celular y escribe el código de 6 números de Cerquita.</p><input id="mc" inputmode="numeric" maxlength="6" placeholder="Código de 6 números" autocomplete="one-time-code" required><button style="width:100%;margin-top:8px">Entrar</button><p id="me" class="err"></p><button type="button" class="gr" id="mcancel" style="width:100%;margin-top:6px">Cancelar</button></form></div>
 <div id="app" hidden><header><div><b>Cer<span>quita</span></b><small>Panel de administración</small></div><div><small id="quien"></small> <button class="gr" id="salir">Salir</button></div></header><nav id="tabs"></nav><main><div id="pgban"></div><div id="vista"></div></main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="pagos.js"></script>
-<script src="panel.js"></script><script src="ojo.js"></script></body></html>
+<script src="panel.js"></script>
+<script src="metricas.js"></script><script src="ojo.js"></script></body></html>

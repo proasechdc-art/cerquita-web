@@ -55,11 +55,12 @@ function filtrarPedidos() {
 const VISTAS = {
   async pagos() { return PagosAdmin.html(); },
   async resumen() {
-    const [s, dias, est] = await Promise.all([rpc('admin_summary'), rpc('admin_daily_sales', { p_days: 14 }), rpc('admin_status_counts')]);
+    const [s, dias, est, notas] = await Promise.all([rpc('admin_summary'), rpc('admin_daily_sales', { p_days: 14 }), rpc('admin_status_counts'), rpc('admin_ratings').catch(() => [])]);
     if (!s) throw new Error('Esta cuenta no es administradora.');
     const tot = dias.reduce((a, d) => a + Number(d.sales), 0), n = dias.reduce((a, d) => a + Number(d.orders), 0);
     return `<h2>Resumen</h2><div class="kpis">${kpi('Ingresos de Cerquita', money(s.cerquita_revenue))}${kpi('Ventas totales', money(s.sales_total))}${kpi('Pedidos entregados', s.orders_delivered)}${kpi('Efectivo en la calle', money(s.cash_pending), 'por conciliar con repartidores')}${kpi('Por pagar a repartidores', money(s.couriers_pending))}${kpi('Por pagar a comercios', money(s.merchants_pending))}</div>
 <h3>Ventas de los últimos 14 días <small class="h">(${money(tot)} · ${n} pedidos)</small></h3>${barras(dias)}
+<h3>Calificaciones <small class="h">(⚠ = menor a 3,5, solo es un aviso)</small></h3><div class="chips">${(notas || []).length ? notas.slice().sort((a, b) => (b.alerta ? 1 : 0) - (a.alerta ? 1 : 0) || (a.stars ?? 9) - (b.stars ?? 9)).map((n) => `<span class="chip"${n.alerta ? ' style="color:#D32F2F"' : ''}>${n.kind === 'repartidor' ? '🛵' : '🏪'} ${esc(n.name)}: <b>${n.stars ? String(n.stars).replace('.', ',') + ' ★' : 'Nuevo'}</b> (${n.rating_count})${n.alerta ? ' ⚠' : ''}</span>`).join('') : '<span class="mut">Aún no hay calificaciones.</span>'}</div>
 <h3>Pedidos por estado</h3><div class="chips">${est.length ? est.map((e) => `<span class="chip">${esc(ESTADO[e.status] || e.status)}: <b>${e.n}</b></span>`).join('') : '<span class="mut">Sin pedidos todavía.</span>'}</div>`;
   },
   async pedidos() {
@@ -126,6 +127,7 @@ ${c.status !== 'OPEN' ? `<p class="mut">Reembolso ${money(c.refund_amount)} · a
 <div><label>Minutos de gracia tras aceptar</label><input id="s-gra" type="number" value="${esc(f.cancel_grace_minutes)}"></div>
 <div><label>El cliente cancela tras aceptar</label><select id="s-aft"><option value="false" ${f.client_cancel_after_accept ? '' : 'selected'}>No</option><option value="true" ${f.client_cancel_after_accept ? 'selected' : ''}>Sí</option></select></div>
 <button data-a="reglas">Guardar reglas</button></div></div>
+${await seguridadCard()}
 <div class="card" id="cuentaCard"><h3 style="margin-top:0">Mi cuenta de administrador</h3>
 <p>Estás entrando como: <b>${esc(((await sb.auth.getUser()).data.user || {}).email || '')}</b></p>
 <div style="max-width:380px">
@@ -144,9 +146,15 @@ ${c.status !== 'OPEN' ? `<p class="mut">Reembolso ${money(c.refund_amount)} · a
     ], data || [])}`;
   },
 };
-const TABS = [['resumen', 'Resumen'], ['pedidos', 'Pedidos'], ['dinero', 'Dinero'], ['pagos', 'Pagos y emergencias'], ['reclamos', 'Reclamos'], ['gente', 'Usuarios y comercios'], ['ajustes', 'Ajustes'], ['auditoria', 'Auditoría']];
+const TABS = [['resumen', 'Resumen'], ['pedidos', 'Pedidos'], ['dinero', 'Dinero'], ['pagos', 'Pagos y emergencias'], ['metricas', 'Métricas'], ['reclamos', 'Reclamos'], ['gente', 'Usuarios y comercios'], ['ajustes', 'Ajustes'], ['auditoria', 'Auditoría']];
 
 function irA(k) { cargar(k); }
+async function seguridadCard() {
+  const { data } = await sb.auth.mfa.listFactors();
+  const ver = ((data && data.totp) || []).filter((x) => x.status === 'verified');
+  if (ver.length) return `<div class="card"><h3 style="margin-top:0">Seguridad de mi cuenta</h3><p>Verificación en dos pasos: <b style="color:#0E8F5B">ACTIVADA</b></p><p class="mut">Al entrar al panel te pedimos el código de 6 números de tu app Google Authenticator.</p><button data-a="dp2Quitar" data-f="${ver[0].id}" style="background:#E3EAEE;color:#1b2a33">Desactivar</button></div>`;
+  return `<div class="card"><h3 style="margin-top:0">Seguridad de mi cuenta</h3><p>Verificación en dos pasos: <b style="color:#B45309">NO activada</b></p><p class="mut">Protege tu cuenta con un código de 6 números que cambia cada 30 segundos.</p><div id="dp2Area"><button data-a="dp2Activar">Activar verificación en dos pasos</button></div></div>`;
+}
 async function cargar(k) {
   tabActual = k;
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.t === k));
@@ -189,6 +197,34 @@ const A = {
       ['#c-act', '#c-mail', '#c-n1'].forEach((i) => { $(i).value = ''; });
     } catch (e) { aviso(e.message || String(e), true); }
   },
+  metPer(ds) { METP = Number(ds.d); cargar('metricas'); },
+  async dp2Activar() {
+    try {
+      const { data: l } = await sb.auth.mfa.listFactors();
+      for (const f of ((l && l.all) || []).filter((x) => x.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: f.id });
+      const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Cerquita admin ' + Date.now() });
+      if (error) return aviso(/disabled|not enabled/i.test(error.message) ? 'La verificación en dos pasos está apagada en Supabase (Authentication › Multi-Factor). Hay que encenderla primero.' : error.message, true);
+      $('#dp2Area').innerHTML = `<p>1. Instala la app gratuita <b>Google Authenticator</b> (o Microsoft Authenticator).</p><p>2. Toca <b>+</b> y escanea este cuadro:</p>
+<img src="${data.totp.qr_code}" alt="Código QR" style="width:190px;height:190px;background:#fff;border:1px solid #E5E9EC;border-radius:10px;padding:6px">
+<p class="mut">Si no puedes escanear, escribe este código en la app:</p><p><b style="letter-spacing:1px;user-select:all">${esc(data.totp.secret)}</b></p>
+<p class="mut"><b>Guarda este código en un lugar seguro</b>: si pierdes el celular, lo necesitarás para recuperar el acceso.</p>
+<p>3. Escribe el código de 6 números que muestra la app:</p>
+<div style="max-width:260px"><input id="dp2c" inputmode="numeric" maxlength="6" placeholder="6 números" autocomplete="off"><button data-a="dp2Confirmar" data-f="${data.id}" style="margin-top:8px">Activar</button></div>`;
+    } catch (e) { aviso(e.message || String(e), true); }
+  },
+  async dp2Confirmar(ds) {
+    const code = ($('#dp2c').value || '').trim();
+    if (!/^\d{6}$/.test(code)) return aviso('Escribe los 6 números que muestra la app', true);
+    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: ds.f, code });
+    if (error) return aviso('Código incorrecto o vencido. Escribe el que muestra la app ahora.', true);
+    aviso('¡Listo! La verificación en dos pasos quedó activada.'); cargar('ajustes');
+  },
+  async dp2Quitar(ds) {
+    if (!confirm('¿Quitar la verificación en dos pasos? Tu cuenta quedará protegida solo con la contraseña.')) return;
+    const { error } = await sb.auth.mfa.unenroll({ factorId: ds.f });
+    if (error) return aviso(error.message, true);
+    aviso('Verificación en dos pasos desactivada.'); cargar('ajustes');
+  },
   irTarifas() { PagosAdmin.sub('aj'); cargar('pagos'); },
   tarifas() { if (confirm('¿Cambiar las tarifas?')) hacer(rpc('set_finance_settings', { p_commission: parseFloat($('#s-com').value), p_fee: parseInt($('#s-fee').value, 10) }), 'Tarifas actualizadas'); },
   reglas() {
@@ -199,10 +235,16 @@ const A = {
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b.dataset); });
 document.addEventListener('input', (e) => { if (e.target.id === 'q' || e.target.id === 'fe') $('#tp').innerHTML = tabla(COLS_PED, filtrarPedidos(), 'Nada coincide con la búsqueda.'); });
 
-function mostrarLogin(msg) { $('#app').hidden = true; $('#login').hidden = false; $('#le').textContent = msg || ''; }
+function mostrarLogin(msg) { $('#app').hidden = true; $('#login').hidden = false; $('#fm').hidden = true; $('#fl').hidden = false; $('#le').textContent = msg || ''; }
+function mostrarCodigo() { $('#app').hidden = true; $('#login').hidden = false; $('#fl').hidden = true; $('#fm').hidden = false; $('#me').textContent = ''; $('#mc').value = ''; $('#mc').focus(); }
+async function necesitaCodigo() {
+  const { data } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  return !!(data && data.nextLevel === 'aal2' && data.currentLevel !== 'aal2');
+}
 async function iniciar() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return mostrarLogin();
+  if (await necesitaCodigo()) return mostrarCodigo();
   const { data: p } = await sb.from('profiles').select('role').eq('id', session.user.id).maybeSingle();
   if (!p || p.role !== 'admin') { await sb.auth.signOut(); return mostrarLogin('Esta cuenta no tiene permisos de administrador.'); }
   $('#login').hidden = true; $('#app').hidden = false; $('#quien').textContent = session.user.email;
@@ -217,5 +259,15 @@ $('#fl').addEventListener('submit', async (e) => {
   if (error) { $('#le').textContent = 'Correo o contraseña incorrectos.'; return; }
   iniciar();
 });
+$('#fm').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('#me').textContent = '';
+  const { data: fs } = await sb.auth.mfa.listFactors();
+  const f = ((fs && fs.totp) || []).find((x) => x.status === 'verified');
+  if (!f) return mostrarLogin('No se encontró la verificación en dos pasos.');
+  const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: f.id, code: $('#mc').value.trim() });
+  if (error) { $('#me').textContent = 'Código incorrecto o vencido. Revisa el que muestra la app e inténtalo de nuevo.'; return; }
+  iniciar();
+});
+$('#mcancel').addEventListener('click', async () => { await sb.auth.signOut(); mostrarLogin(); });
 $('#salir').addEventListener('click', async () => { PagosAdmin.stop(); await sb.auth.signOut(); mostrarLogin(); });
 iniciar();
