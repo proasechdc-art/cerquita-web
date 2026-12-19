@@ -1,4 +1,5 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Cerquita · Panel de administración</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
 <style>
 :root{--navy:#0B2A3D;--green:#1DB954;--orange:#F26B21;--bg:#F4F7F9}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#1b2a33}
@@ -25,6 +26,31 @@ small.h{font-weight:400;color:#66757f}
 .pg .btn{border:0;border-radius:10px;background:var(--green);color:#fff;font-weight:700;padding:9px 14px;cursor:pointer}.pg .btn.s{background:#E3EAEE;color:#1b2a33}.pg .btn.r{background:#C53030}.pg .btn:disabled{opacity:.5}
 .pg .tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}.pg .tab{border:1px solid #E5E9EC;background:#fff;color:#1b2a33;border-radius:16px;padding:7px 14px;font-weight:700;cursor:pointer}.pg .tab.on{background:#E8F6EE;border-color:var(--green);color:#0E8F5B}
 .pg .muted{color:#66757f;font-size:13px}.pg .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}.pg .amt{font-size:22px;font-weight:800;color:#0E8F5B}.pg .tag{font-weight:700;font-size:13px}
+
+/* ===== Dashboard profesional (solo estilos nuevos; no toca Métricas) ===== */
+.ic{font-size:19px;line-height:1;width:22px;text-align:center;flex:none}
+@media(min-width:900px){
+#app:not([hidden]){display:grid;grid-template-columns:236px 1fr;grid-template-rows:auto 1fr;min-height:100vh}
+#app>header{grid-column:1/3;position:sticky;top:0;z-index:5;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+#app>nav{grid-column:1;grid-row:2;flex-direction:column;gap:2px;padding:14px 10px;background:#0F3249;border:0;overflow:visible;position:sticky;top:58px;align-self:start;height:calc(100vh - 58px)}
+#app>nav a{display:flex;align-items:center;gap:10px;color:#C9DBE5;border:0;border-radius:10px;padding:11px 12px}
+#app>nav a:hover{background:rgba(255,255,255,.07);color:#fff}
+#app>nav a.on{background:var(--green);color:#fff}
+#app>main{grid-column:2;grid-row:2;width:100%;max-width:1280px}
+}
+@media(max-width:899px){#app>nav a{display:flex;align-items:center;gap:6px}}
+.dh{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px}.dh h2{margin:0}.dh .f{color:#66757f;font-size:13px}
+.dk{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.dkc{background:#fff;border:1px solid #E5E9EC;border-radius:16px;padding:16px;display:flex;gap:12px;align-items:flex-start;box-shadow:0 1px 3px rgba(11,42,61,.05)}
+.dkc .bd{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}
+.dkc .v{font-size:24px;font-weight:800;color:var(--navy);line-height:1.1}.dkc .t{color:#66757f;font-size:13px;margin-top:2px}.dkc .s{font-size:12px;color:#99a;margin-top:2px}
+.dkc .dl{font-size:12px;font-weight:700;margin-top:4px}.up{color:#0E8F5B}.dn{color:#D32F2F}.eq{color:#99a}
+.g1{background:#E8F6EE;color:#0E8F5B}.g2{background:#E6F0FA;color:#1565C0}.g3{background:#FFF1E6;color:#E65100}.g4{background:#F3E8FA;color:#7B1FA2}
+.dg{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:16px}@media(max-width:899px){.dg{grid-template-columns:1fr}}
+.dp{background:#fff;border:1px solid #E5E9EC;border-radius:16px;padding:16px;box-shadow:0 1px 3px rgba(11,42,61,.05)}.dp h3{margin:0 0 10px;font-size:16px}
+.at{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#F7F9FA;margin-bottom:8px;cursor:pointer;border:1px solid transparent}.at:hover{border-color:var(--green);background:#F0FAF4}
+.at .n{margin-left:auto;font-weight:800;border-radius:12px;padding:2px 10px;background:#FFF1E6;color:#E65100}.at.rj .n{background:#FDE7E7;color:#C62828}.at.ok{cursor:default;color:#0E8F5B;background:#E8F6EE}
+.at.ok:hover{border-color:transparent;background:#E8F6EE}
 </style></head><body>
 <div id="aviso" class="aviso" hidden></div>
 <div id="login" class="centro"><form class="caja" id="fl"><h1>Cerquita</h1><p>Panel de administración</p>

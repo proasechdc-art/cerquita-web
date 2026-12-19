@@ -55,13 +55,31 @@ function filtrarPedidos() {
 const VISTAS = {
   async pagos() { return PagosAdmin.html(); },
   async resumen() {
-    const [s, dias, est, notas] = await Promise.all([rpc('admin_summary'), rpc('admin_daily_sales', { p_days: 14 }), rpc('admin_status_counts'), rpc('admin_ratings').catch(() => [])]);
+    const [s, dias, est, notas, cl, pq, pn] = await Promise.all([rpc('admin_summary'), rpc('admin_daily_sales', { p_days: 14 }), rpc('admin_status_counts'), rpc('admin_ratings').catch(() => []), rpc('admin_claims').catch(() => []), rpc('admin_payout_queue').catch(() => null), rpc('admin_panic_list').catch(() => [])]);
     if (!s) throw new Error('Esta cuenta no es administradora.');
     const tot = dias.reduce((a, d) => a + Number(d.sales), 0), n = dias.reduce((a, d) => a + Number(d.orders), 0);
-    return `<h2>Resumen</h2><div class="kpis">${kpi('Ingresos de Cerquita', money(s.cerquita_revenue))}${kpi('Ventas totales', money(s.sales_total))}${kpi('Pedidos entregados', s.orders_delivered)}${kpi('Efectivo en la calle', money(s.cash_pending), 'por conciliar con repartidores')}${kpi('Por pagar a repartidores', money(s.couriers_pending))}${kpi('Por pagar a comercios', money(s.merchants_pending))}</div>
-<h3>Ventas de los últimos 14 días <small class="h">(${money(tot)} · ${n} pedidos)</small></h3>${barras(dias)}
-<h3>Calificaciones <small class="h">(⚠ = menor a 3,5, solo es un aviso)</small></h3><div class="chips">${(notas || []).length ? notas.slice().sort((a, b) => (b.alerta ? 1 : 0) - (a.alerta ? 1 : 0) || (a.stars ?? 9) - (b.stars ?? 9)).map((n) => `<span class="chip"${n.alerta ? ' style="color:#D32F2F"' : ''}>${n.kind === 'repartidor' ? '🛵' : '🏪'} ${esc(n.name)}: <b>${n.stars ? String(n.stars).replace('.', ',') + ' ★' : 'Nuevo'}</b> (${n.rating_count})${n.alerta ? ' ⚠' : ''}</span>`).join('') : '<span class="mut">Aún no hay calificaciones.</span>'}</div>
-<h3>Pedidos por estado</h3><div class="chips">${est.length ? est.map((e) => `<span class="chip">${esc(ESTADO[e.status] || e.status)}: <b>${e.n}</b></span>`).join('') : '<span class="mut">Sin pedidos todavía.</span>'}</div>`;
+    const hoy = dias[dias.length - 1], ayer = dias[dias.length - 2];
+    const delta = (a, b) => { if (!b || Number(b) === 0) return a > 0 ? '<div class="dl up">▲ nuevo vs ayer</div>' : '<div class="dl eq">= igual que ayer</div>'; const d = Math.round(((a - b) / b) * 100); return `<div class="dl ${d > 0 ? 'up' : d < 0 ? 'dn' : 'eq'}">${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${Math.abs(d)}% vs ayer</div>`; };
+    const dk = (ic, cl2, t, v, sub, extra) => `<div class="dkc"><div class="bd ${cl2}"><i class="ti ${ic}"></i></div><div><div class="v">${v}</div><div class="t">${esc(t)}</div>${sub ? `<div class="s">${esc(sub)}</div>` : ''}${extra || ''}</div></div>`;
+    const sol = pq ? (pq.solicitudes || []).filter((x) => x.status === 'SOLICITADA').length : 0;
+    const cta = pq ? (pq.cuentas || []).filter((x) => x.status === 'PENDIENTE').length : 0;
+    const abiertos = (cl || []).filter((c) => c.status === 'OPEN').length;
+    const alertas = (notas || []).filter((x) => x.alerta).length;
+    const panico = (pn || []).filter((x) => x.status === 'ACTIVA').length;
+    const item = (ic, txt, num, k, sub, rj) => `<div class="at${rj ? ' rj' : ''}" data-a="ir" data-k="${k}"${sub ? ` data-sub="${sub}"` : ''}><i class="ti ${ic} ic"></i><span>${esc(txt)}</span><span class="n">${num}</span></div>`;
+    const lista = [
+      panico ? item('ti-alert-triangle', 'Alertas de pánico activas', panico, 'pagos', 'emerg', true) : '',
+      sol ? item('ti-cash', 'Solicitudes de pago por revisar', sol, 'pagos', 'pend') : '',
+      cta ? item('ti-id', 'Cuentas por verificar', cta, 'pagos', 'cta') : '',
+      abiertos ? item('ti-message-report', 'Reclamos abiertos', abiertos, 'reclamos') : '',
+      alertas ? item('ti-star-off', 'Calificaciones con alerta', alertas, 'gente') : '',
+    ].join('');
+    return `<div class="dh"><h2>Resumen</h2><span class="f">Hoy: ${money(hoy ? hoy.sales : 0)} · ${hoy ? hoy.orders : 0} pedidos</span></div>
+<div class="dk">${dk('ti-coin', 'g1', 'Ingresos de Cerquita', money(s.cerquita_revenue))}${dk('ti-chart-line', 'g2', 'Ventas totales', money(s.sales_total), '', hoy ? delta(Number(hoy.sales), ayer ? Number(ayer.sales) : 0) : '')}${dk('ti-package', 'g1', 'Pedidos entregados', s.orders_delivered, '', hoy ? delta(Number(hoy.orders), ayer ? Number(ayer.orders) : 0) : '')}${dk('ti-motorbike', 'g3', 'Efectivo en la calle', money(s.cash_pending), 'por conciliar con repartidores')}${dk('ti-user-dollar', 'g4', 'Por pagar a repartidores', money(s.couriers_pending))}${dk('ti-building-store', 'g4', 'Por pagar a comercios', money(s.merchants_pending))}</div>
+<div class="dg"><div class="dp"><h3>Ventas de los últimos 14 días <small class="h">(${money(tot)} · ${n} pedidos)</small></h3>${barras(dias)}</div>
+<div class="dp"><h3>Requiere tu atención</h3>${lista || '<div class="at ok"><i class="ti ti-circle-check ic"></i><span>Todo al día. No hay nada pendiente.</span></div>'}</div></div>
+<div class="dg"><div class="dp"><h3>Calificaciones <small class="h">(⚠ = menor a 3,5, solo es un aviso)</small></h3><div class="chips">${(notas || []).length ? notas.slice().sort((a, b) => (b.alerta ? 1 : 0) - (a.alerta ? 1 : 0) || (a.stars ?? 9) - (b.stars ?? 9)).map((n) => `<span class="chip"${n.alerta ? ' style="color:#D32F2F"' : ''}>${n.kind === 'repartidor' ? '🛵' : '🏪'} ${esc(n.name)}: <b>${n.stars ? String(n.stars).replace('.', ',') + ' ★' : 'Nuevo'}</b> (${n.rating_count})${n.alerta ? ' ⚠' : ''}</span>`).join('') : '<span class="mut">Aún no hay calificaciones.</span>'}</div></div>
+<div class="dp"><h3>Pedidos por estado</h3><div class="chips">${est.length ? est.map((e) => `<span class="chip">${esc(ESTADO[e.status] || e.status)}: <b>${e.n}</b></span>`).join('') : '<span class="mut">Sin pedidos todavía.</span>'}</div></div></div>`;
   },
   async pedidos() {
     cache.pedidos = await rpc('admin_orders', { p_limit: 300 });
@@ -146,6 +164,7 @@ ${await seguridadCard()}
     ], data || [])}`;
   },
 };
+const ICONOS = { resumen: 'ti-layout-dashboard', pedidos: 'ti-shopping-cart', dinero: 'ti-coin', pagos: 'ti-wallet', metricas: 'ti-chart-bar', reclamos: 'ti-message-report', gente: 'ti-users', ajustes: 'ti-settings', auditoria: 'ti-shield-check' };
 const TABS = [['resumen', 'Resumen'], ['pedidos', 'Pedidos'], ['dinero', 'Dinero'], ['pagos', 'Pagos y emergencias'], ['metricas', 'Métricas'], ['reclamos', 'Reclamos'], ['gente', 'Usuarios y comercios'], ['ajustes', 'Ajustes'], ['auditoria', 'Auditoría']];
 
 function irA(k) { cargar(k); }
@@ -225,6 +244,7 @@ const A = {
     if (error) return aviso(error.message, true);
     aviso('Verificación en dos pasos desactivada.'); cargar('ajustes');
   },
+  ir(d) { if (d.sub && window.PagosAdmin) PagosAdmin.sub(d.sub); cargar(d.k); },
   irTarifas() { PagosAdmin.sub('aj'); cargar('pagos'); },
   tarifas() { if (confirm('¿Cambiar las tarifas?')) hacer(rpc('set_finance_settings', { p_commission: parseFloat($('#s-com').value), p_fee: parseInt($('#s-fee').value, 10) }), 'Tarifas actualizadas'); },
   reglas() {
@@ -248,7 +268,7 @@ async function iniciar() {
   const { data: p } = await sb.from('profiles').select('role').eq('id', session.user.id).maybeSingle();
   if (!p || p.role !== 'admin') { await sb.auth.signOut(); return mostrarLogin('Esta cuenta no tiene permisos de administrador.'); }
   $('#login').hidden = true; $('#app').hidden = false; $('#quien').textContent = session.user.email;
-  $('#tabs').innerHTML = TABS.map(([k, t]) => `<a data-t="${k}">${t}</a>`).join('');
+  $('#tabs').innerHTML = TABS.map(([k, t]) => `<a data-t="${k}"><i class="ti ${ICONOS[k] || 'ti-point'} ic"></i><span>${t}</span></a>`).join('');
   document.querySelectorAll('nav a').forEach((a) => { a.onclick = () => cargar(a.dataset.t); });
   PagosAdmin.start();
   cargar('resumen');
