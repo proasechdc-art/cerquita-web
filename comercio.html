@@ -552,7 +552,7 @@ function verRecibo(p){
   const a=p.account||{};const w=window.open('','_blank');if(!w)return toast('Permite las ventanas emergentes para ver el recibo');
   w.document.write('<!doctype html><meta charset="utf-8"><title>Recibo '+esc(p.receipt_no)+'</title><body style="font-family:Arial;max-width:520px;margin:30px auto;color:#1f2d3a"><h2 style="color:#0E8F5B;margin:0">Cerquita Domicilios</h2><h3>Recibo de pago '+esc(p.receipt_no)+'</h3><table style="width:100%;border-collapse:collapse;font-size:15px">'+
   [['Para',esc(store.name)],['Titular de la cuenta',esc(a.holder_name||'')],['Cuenta',esc(cuentaTxt(a))],['Solicitado',fdt(p.requested_at)],['Aprobado',fdt(p.decided_at)],['Pagado',fdt(p.paid_at)],['Referencia',esc(p.paid_ref||'—')],['Confirmado por el comercio',fdt(p.received_at)],['Estado',esc(ESTP[p.status][0])]].map(r=>'<tr><td style="padding:6px;border-bottom:1px solid #eee;color:#667">'+r[0]+'</td><td style="padding:6px;border-bottom:1px solid #eee;text-align:right"><b>'+r[1]+'</b></td></tr>').join('')+
-  '</table><div style="font-size:30px;font-weight:800;color:#0E8F5B;margin:18px 0">'+money(p.amount)+'</div><button onclick="window.print()">Imprimir o guardar como PDF</button><script src="ojo.js"></script></body>');w.document.close();
+  '</table><div style="font-size:30px;font-weight:800;color:#0E8F5B;margin:18px 0">'+money(p.amount)+'</div><button onclick="window.print()">Imprimir o guardar como PDF</button><scr'+'ipt src="ojo.js"></scr'+'ipt></body>');w.document.close();
 }
 
 function pMiComercio(){
