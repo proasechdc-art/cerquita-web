@@ -159,25 +159,35 @@
       '<div class="m">' + (d.count || 0) + ' calificaciones · ' + (d.points || 0) + ' puntos. No ves quién escribió cada comentario.</div></div>';
   };
 
+  // ---- lista de barrios (para los menús desplegables) ----
+  let BARRIOS = null;
+  async function barrios() {
+    if (BARRIOS) return BARRIOS;
+    let q = sb.from('barrios').select('name,zone_id,zones(name)').eq('active', true).order('name').limit(2000);
+    if (store.municipio_id) q = q.eq('municipio_id', store.municipio_id);
+    const { data } = await q; BARRIOS = data || []; return BARRIOS;
+  }
+  const opcionesBarrio = (lista, sel) => '<option value="">Elige un barrio…</option>' + lista.map(b => '<option value="' + esc(b.name) + '"' + (b.name === sel ? ' selected' : '') + '>' + esc(b.name) + (b.zones && b.zones.name ? ' · ' + esc(b.zones.name) : '') + '</option>').join('');
+
   // ---- Zonas y vetos ----
   EXTRA.zonas = async function () {
     $('view').innerHTML = '<div class="empty">Cargando…</div>';
     let zq = sb.from('zones').select('id,name').eq('active', true).order('sort');
     if (store.municipio_id) zq = zq.eq('municipio_id', store.municipio_id);
     const [z, v] = await Promise.all([zq, sb.from('vetoes').select('id,kind,barrio,zone_id,ends_at,zones(name)').eq('created_by', me.id).is('lifted_at', null).gt('ends_at', new Date().toISOString())]);
+    const LISTA = await barrios();
     let zid = store.zone_id || null, bar = (store.no_delivery_barrios || []).slice();
     const pintarZ = () => {
       $('view').innerHTML = '<div class="card fm"><h3 style="margin-top:0">Zona y barrios donde NO haces domicilio</h3>' +
-        '<label>Zona de tu tienda</label><div class="chips">' + ((z.data || []).map(x => '<button class="chip' + (zid === x.id ? ' on' : '') + '" data-z="' + x.id + '">' + esc(x.name) + '</button>').join('') || '<span class="m">No hay zonas cargadas para tu municipio.</span>') + '</div>' +
+        '<label>Zona de tu tienda</label>' + ((z.data || []).length ? '<select id="zsel" style="width:100%"><option value="">Elige tu zona…</option>' + (z.data || []).map(x => '<option value="' + x.id + '"' + (zid === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '<span class="m">No hay zonas cargadas para tu municipio.</span>') +
         '<label>Barrios sin domicilio</label><div class="chips">' + (bar.map(b => '<button class="chip" data-b="' + esc(b) + '" style="background:#FDE2E2">' + esc(b) + ' ✕</button>').join('') || '<span class="m">Ninguno</span>') + '</div>' +
-        '<label>Agregar barrio</label><input id="zb" list="zbl" placeholder="Escribe para buscar…" autocomplete="off"><datalist id="zbl"></datalist><button class="btn s" id="zadd" style="margin-top:6px">Agregar</button>' +
+        '<label>Agregar un barrio donde no haces domicilio</label><select id="zb" style="width:100%">' + opcionesBarrio(LISTA.filter(b => !bar.includes(b.name))) + '</select><button class="btn s" id="zadd" style="margin-top:6px">Agregar</button>' +
         '<p class="m">Tus clientes verán este aviso en tu tienda y no podrán pedir desde esos barrios.</p><button class="btn" id="zsave">Guardar</button></div>' +
         '<div class="card"><h3 style="margin-top:0">Mis vetos activos</h3>' + ((v.data || []).map(x => '<div class="row"><span>' + (x.kind === 'barrio' ? 'Barrio ' + esc(x.barrio) : 'Zona ' + esc(x.zones && x.zones.name)) + ' · hasta ' + fdt(x.ends_at) + '</span><button class="btn s" data-l="' + x.id + '">Quitar veto</button></div>').join('') || '<div class="empty">No tienes vetos activos. Para vetar, abre un pedido y pulsa «Vetar barrio o zona».</div>') + '</div>';
-      document.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { zid = b.dataset.z; pintarZ() });
+      if ($('zsel')) $('zsel').onchange = () => { zid = $('zsel').value || null; };
       document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { bar = bar.filter(x => x !== b.dataset.b); pintarZ() });
       document.querySelectorAll('[data-l]').forEach(b => b.onclick = async () => { const { error } = await sb.rpc('lift_veto', { p_id: b.dataset.l }); if (error) return toast(error.message); toast('Veto quitado'); EXTRA.zonas() });
-      let t; $('zb').oninput = () => { clearTimeout(t); t = setTimeout(async () => { const q = $('zb').value.trim(); if (q.length < 2) return; let bq = sb.from('barrios').select('name').eq('active', true).ilike('name', '%' + q + '%').limit(15); if (store.municipio_id) bq = bq.eq('municipio_id', store.municipio_id); const { data } = await bq; $('zbl').innerHTML = (data || []).map(x => '<option value="' + esc(x.name) + '">').join('') }, 250) };
-      $('zadd').onclick = () => { const q = $('zb').value.trim(); if (!q) return; if (!bar.includes(q)) bar.push(q); pintarZ() };
+      $('zadd').onclick = () => { const q = $('zb').value.trim(); if (!q) return toast('Elige un barrio de la lista'); if (!bar.includes(q)) bar.push(q); pintarZ() };
       $('zsave').onclick = async () => { const { data, error } = await sb.from('stores').update({ zone_id: zid, no_delivery_barrios: bar }).eq('id', store.id).select().single(); if (error) return toast(error.message); store = data; toast('Guardado') };
     };
     pintarZ();
@@ -185,13 +195,14 @@
 
   // ---- Mi comercio: datos extra, teléfono, eliminar cuenta ----
   const _pm = pMiComercio;
-  pMiComercio = function () {
+  pMiComercio = async function () {
     _pm();
     const v = $('view'); if (!v || $('xextra')) return;
+    await barrios();
     const d = document.createElement('div');
     d.id = 'xextra'; d.className = 'card fm';
     d.innerHTML = '<h3 style="margin-top:0">Datos adicionales</h3>' +
-      '<label>Barrio del negocio</label><input id="xb" maxlength="80" value="' + esc(store.barrio || '') + '">' +
+      '<label>Barrio del negocio</label><select id="xb" style="width:100%">' + opcionesBarrio(BARRIOS || [], store.barrio) + (store.barrio && !(BARRIOS || []).some(b => b.name === store.barrio) ? '<option selected>' + esc(store.barrio) + '</option>' : '') + '</select>' +
       '<label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--t)"><input type="checkbox" id="xsd" style="width:auto"' + (store.sin_direccion ? ' checked' : '') + '> Mi negocio no tiene dirección fija</label>' +
       '<label>Teléfono de la policía (para el botón SOS)</label><input id="xpol" maxlength="20" value="' + esc(store.police_phone || '') + '">' +
       '<div class="err" id="xe"></div><button class="btn" id="xgo">Guardar datos adicionales</button>' +
