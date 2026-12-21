@@ -167,6 +167,11 @@
     if (store.municipio_id) q = q.eq('municipio_id', store.municipio_id);
     const { data } = await q; BARRIOS = data || []; return BARRIOS;
   }
+  async function munName() {
+    if (!store.municipio_id) return 'sin definir';
+    const { data } = await sb.from('municipios').select('name').eq('id', store.municipio_id).single();
+    return (data && data.name) || 'sin definir';
+  }
   const opcionesBarrio = (lista, sel) => '<option value="">Elige un barrio…</option>' + lista.map(b => '<option value="' + esc(b.name) + '"' + (b.name === sel ? ' selected' : '') + '>' + esc(b.name) + (b.zones && b.zones.name ? ' · ' + esc(b.zones.name) : '') + '</option>').join('');
 
   // ---- Zonas y vetos ----
@@ -176,9 +181,11 @@
     if (store.municipio_id) zq = zq.eq('municipio_id', store.municipio_id);
     const [z, v] = await Promise.all([zq, sb.from('vetoes').select('id,kind,barrio,zone_id,ends_at,zones(name)').eq('created_by', me.id).is('lifted_at', null).gt('ends_at', new Date().toISOString())]);
     const LISTA = await barrios();
+    const MN = await munName();
     let zid = store.zone_id || null, bar = (store.no_delivery_barrios || []).slice();
     const pintarZ = () => {
       $('view').innerHTML = '<div class="card fm"><h3 style="margin-top:0">Zona y barrios donde NO haces domicilio</h3>' +
+        '<p class="m">Municipio de tu negocio: <b>' + esc(MN) + '</b> (según la ubicación del negocio). Solo ves las zonas y barrios de ese municipio.' + (LISTA.length ? '' : ' Todavía no hay barrios cargados para este municipio.') + '</p>' +
         '<label>Zona de tu tienda</label>' + ((z.data || []).length ? '<select id="zsel" style="width:100%"><option value="">Elige tu zona…</option>' + (z.data || []).map(x => '<option value="' + x.id + '"' + (zid === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '<span class="m">No hay zonas cargadas para tu municipio.</span>') +
         '<label>Barrios sin domicilio</label><div class="chips">' + (bar.map(b => '<button class="chip" data-b="' + esc(b) + '" style="background:#FDE2E2">' + esc(b) + ' ✕</button>').join('') || '<span class="m">Ninguno</span>') + '</div>' +
         '<label>Agregar un barrio donde no haces domicilio</label><select id="zb" style="width:100%">' + opcionesBarrio(LISTA.filter(b => !bar.includes(b.name))) + '</select><button class="btn s" id="zadd" style="margin-top:6px">Agregar</button>' +
@@ -201,7 +208,9 @@
     await barrios();
     const d = document.createElement('div');
     d.id = 'xextra'; d.className = 'card fm';
-    d.innerHTML = '<h3 style="margin-top:0">Datos adicionales</h3>' +
+    const MN2 = await munName();
+    d.innerHTML = '<h3 style="margin-top:0">Ubicación del negocio</h3><p class="m">Municipio actual: <b id="xmun">' + esc(MN2) + '</b>. Las zonas y barrios que ves dependen de la ubicación de tu negocio. Si estás en el local, pulsa el botón para actualizarla.</p><button class="btn s" id="xloc">Usar mi ubicación actual</button><div class="err" id="xle"></div>' +
+      '<hr style="border:0;border-top:1px solid var(--l);margin:16px 0"><h3 style="margin-top:0">Datos adicionales</h3>' +
       '<label>Barrio del negocio</label><select id="xb" style="width:100%">' + opcionesBarrio(BARRIOS || [], store.barrio) + (store.barrio && !(BARRIOS || []).some(b => b.name === store.barrio) ? '<option selected>' + esc(store.barrio) + '</option>' : '') + '</select>' +
       '<label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--t)"><input type="checkbox" id="xsd" style="width:auto"' + (store.sin_direccion ? ' checked' : '') + '> Mi negocio no tiene dirección fija</label>' +
       '<label>Teléfono de la policía (para el botón SOS)</label><input id="xpol" maxlength="20" value="' + esc(store.police_phone || '') + '">' +
@@ -209,6 +218,17 @@
       '<hr style="border:0;border-top:1px solid var(--l);margin:16px 0"><h3 style="margin:0 0 6px">Mi teléfono</h3><input id="xph" maxlength="20" placeholder="300 000 0000"><button class="btn s" id="xphb" style="margin-top:6px">Guardar mi teléfono</button>' +
       '<hr style="border:0;border-top:1px solid var(--l);margin:16px 0"><h3 style="margin:0 0 6px;color:#B3261E">Eliminar mi cuenta</h3><p class="m">Se borra tu cuenta y no se puede deshacer. Escribe <b>ELIMINAR</b> para confirmar.</p><input id="xdel" placeholder="ELIMINAR"><button class="btn r" id="xdelb" style="margin-top:6px">Eliminar mi cuenta</button>';
     v.appendChild(d);
+    $('xloc').onclick = () => {
+      $('xle').textContent = '';
+      if (!navigator.geolocation) return $('xle').textContent = 'Tu navegador no permite usar la ubicación.';
+      navigator.geolocation.getCurrentPosition(async (p) => {
+        const { data, error } = await sb.from('stores').update({ lat: p.coords.latitude, lng: p.coords.longitude }).eq('id', store.id).select().single();
+        if (error) return $('xle').textContent = error.message;
+        store = data; BARRIOS = null;
+        const n = await munName(); $('xmun').textContent = n;
+        toast('Ubicación actualizada. Municipio: ' + n);
+      }, () => { $('xle').textContent = 'No pude obtener tu ubicación. Activa el permiso de ubicación del navegador.'; }, { enableHighAccuracy: true, timeout: 15000 });
+    };
     $('xgo').onclick = async () => {
       $('xe').textContent = '';
       const { data, error } = await sb.from('stores').update({ barrio: $('xb').value.trim() || null, sin_direccion: $('xsd').checked, police_phone: $('xpol').value.trim() || null }).eq('id', store.id).select().single();
@@ -231,19 +251,11 @@
   if (typeof store !== 'undefined' && store && view === 'pedidos') pintar();
 })();
 
-// Botón "Salir" siempre visible (en celular el bloque lateral con "Salir" se oculta).
+// Solo queda el botón "Salir" de arriba: se oculta el de abajo.
 (function () {
-  if (!document.getElementById('out2css')) {
-    const s = document.createElement('style'); s.id = 'out2css';
-    s.textContent = '@media(min-width:901px){aside{overflow-y:auto}aside .me{position:sticky;bottom:0;flex-shrink:0;box-shadow:0 -8px 8px -4px #0a2a3c}aside .nav{flex-shrink:0}}#out2{display:none}@media(max-width:900px){aside #out2{display:inline-block;margin-left:auto;background:#d33;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700}}';
-    document.head.appendChild(s);
-  }
-  const aside = document.querySelector('aside');
-  if (aside && !document.getElementById('out2')) {
-    const b = document.createElement('button'); b.id = 'out2'; b.className = 'btn s sm'; b.textContent = 'Cerrar sesión';
-    b.onclick = () => document.getElementById('out').click();
-    aside.appendChild(b);
-  }
+  const st = document.createElement('style');
+  st.textContent = '@media(min-width:901px){aside{overflow-y:auto}}aside .me #out{display:none}';
+  document.head.appendChild(st);
 })();
 
 // "Salir" también arriba, siempre visible en la barra superior.
