@@ -51,7 +51,15 @@ small.h{font-weight:400;color:#66757f}
 .at{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#F7F9FA;margin-bottom:8px;cursor:pointer;border:1px solid transparent}.at:hover{border-color:var(--green);background:#F0FAF4}
 .at .n{margin-left:auto;font-weight:800;border-radius:12px;padding:2px 10px;background:#FFF1E6;color:#E65100}.at.rj .n{background:#FDE7E7;color:#C62828}.at.ok{cursor:default;color:#0E8F5B;background:#E8F6EE}
 .at.ok:hover{border-color:transparent;background:#E8F6EE}
-</style></head><body>
+</style>
+<style>/* fondo de marca solo en la pantalla de entrada del administrador */
+html{background:#205e15}
+body:has(#login:not([hidden])){background:transparent}
+body:has(#login:not([hidden]))::before{content:"";position:fixed;inset:0;z-index:-1;background:#205e15 url(fondo.jpg) 78% 0/auto 100% no-repeat}
+#login.centro{background:transparent;justify-content:flex-start;padding-left:7vw}
+@media(max-width:900px){#login.centro{justify-content:center;padding-left:20px;background:#205e15d9}}
+</style>
+</head><body>
 <div id="aviso" class="aviso" hidden></div>
 <div id="login" class="centro"><form class="caja" id="fl"><h1>Cerquita</h1><p>Panel de administración</p>
 <input id="em" type="email" placeholder="Correo" autocomplete="username" required><input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password" required>
@@ -61,4 +69,4 @@ small.h{font-weight:400;color:#66757f}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="pagos.js"></script>
 <script src="panel.js"></script>
-<script src="metricas.js"></script><script src="ojo.js"></script></body></html>
+<script src="metricas.js"></script><script src="centro.js"></script><script src="ojo.js"></script></body></html>

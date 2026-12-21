@@ -1,0 +1,12 @@
+/* Fondo de marca Cerquita (imagen completa a la derecha; dentro del panel va con un velo verde para que los datos se lean) */
+html{background:#205e15}
+body.fondo{background:transparent!important}
+body.fondo::before{content:"";position:fixed;inset:0;z-index:-2;background:#205e15 url(fondo.jpg) 78% 0/auto 100% no-repeat}
+body.fondo::after{content:"";position:fixed;inset:0;z-index:-1;background:#205e15a6}
+body.fondo.entrada::after{background:transparent}
+@media(max-width:900px){body.fondo.entrada::after{background:#205e15d9}}
+/* texto suelto sobre el fondo del panel */
+body.fondo .pad>h3,body.fondo .pad>p,body.fondo .pad>.empty,body.fondo #view>.empty,body.fondo #view>h3,body.fondo #view>p{color:#fff}
+body.fondo .card,body.fondo .col,body.fondo .oc,body.fondo .pr,body.fondo .hr,body.fondo .mb,body.fondo .kpi{color:#14212B}
+/* el botón SOS siempre por encima de todo */
+#pansos{z-index:9500!important}

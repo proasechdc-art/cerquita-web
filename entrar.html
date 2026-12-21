@@ -1,0 +1,37 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Entrar · Cerquita Domicilios</title>
+<link rel="stylesheet" href="fondo.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,Segoe UI,Arial,sans-serif;color:#14212B}
+.wrap{min-height:100vh;display:flex;align-items:center;padding:0 7vw}
+.col{width:100%;max-width:400px}
+h1{color:#fff;font-size:38px;line-height:1.1;margin:0 0 6px}h1 span{color:#F7D117}
+.sub{color:#D6EBD3;margin:0 0 18px}
+.card{background:#fff;border-radius:14px;padding:24px;box-shadow:0 6px 20px #0005}
+label{display:block;font-size:12px;font-weight:700;color:#5B6B77;margin:10px 0 4px}
+input{width:100%;padding:11px;border:1px solid #9fb0bb;border-radius:8px;font-size:15px}
+button{width:100%;margin-top:14px;border:0;border-radius:10px;background:#1DB954;color:#fff;font-weight:700;font-size:15px;padding:12px;cursor:pointer}
+button:disabled{opacity:.6}.err{color:#B3261E;font-weight:600;min-height:20px;margin-top:8px}
+.nota{font-size:12px;color:#5B6B77;margin-top:14px;border-top:1px solid #E3EAEE;padding-top:12px}
+</style></head><body class="fondo entrada">
+<div class="wrap"><div class="col"><h1>Cerquita <span>Domicilios</span></h1><p class="sub">Entrada para comercios y administradores</p>
+<form class="card" id="f"><label for="em">Correo</label><input id="em" type="email" autocomplete="username" required><label for="pw">Contraseña</label><input id="pw" type="password" autocomplete="current-password" required>
+<button id="go">Entrar</button><div class="err" id="err"></div>
+<div class="nota">El sistema te lleva solo a tu panel: comercio o administración. Si eres cliente o repartidor, usa la app.</div></form></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const sb=supabase.createClient('https://rlaxqsuxemawtiizvicq.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsYXhxc3V4ZW1hd3RpaXp2aWNxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3NzI1MjIsImV4cCI6MjEwNjM0ODUyMn0.Ksk2OUtHzACWDOpl6FD26zmR-hnJfiPZCotQCGMpb0Y');
+const $=id=>document.getElementById(id);
+async function ir(){
+  const {data:{session}}=await sb.auth.getSession();if(!session)return;
+  const {data:p}=await sb.from('profiles').select('role').eq('id',session.user.id).maybeSingle();
+  const r=p&&p.role;
+  if(r==='admin'){location.replace('admin.html');return}
+  if(r==='comercio'){location.replace('comercio.html');return}
+  await sb.auth.signOut();$('err').textContent='Esta entrada es solo para comercios y administradores. Si eres cliente o repartidor, usa la app.';
+}
+$('f').addEventListener('submit',async e=>{e.preventDefault();$('err').textContent='';$('go').disabled=true;
+  const {error}=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});
+  if(error){$('go').disabled=false;$('err').textContent='Correo o contraseña incorrectos.';return}
+  await ir();$('go').disabled=false;});
+ir();
+</script></body></html>

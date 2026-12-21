@@ -49,7 +49,8 @@ label{display:block;font-weight:700;font-size:12px;color:var(--m);margin:12px 0 
 .st{font-size:11px;font-weight:800;text-align:center;margin-top:3px}
 .hr{display:flex;align-items:center;gap:12px;border:1px solid var(--l);border-radius:10px;padding:8px 14px;margin-bottom:8px;background:#FAFCFB}.hr b{width:90px}.hr input[type=time]{width:150px}
 #pmap{height:240px;border-radius:10px;border:1px solid var(--l);z-index:1}
-</style></head><body>
+</style><link rel="stylesheet" href="fondo.css">
+<style>#login{background:#fff;border-radius:14px;padding:24px;max-width:380px;margin:12vh 0 0 7vw;box-shadow:0 6px 20px #0005}body.fondo:has(#app[style*="block"])::after{background:#205e15a6}body.fondo:not(:has(#app[style*="block"]))::after{background:transparent}@media(max-width:900px){body.fondo:not(:has(#app[style*="block"]))::after{background:#205e15d9}#login{margin:8vh auto}}</style></head><body class="fondo">
 <div id="login"><h2 style="margin-bottom:2px">Panel del comercio</h2><p style="color:var(--m);margin-top:0">Cerquita Domicilios · entra con el mismo correo y clave de tu app</p>
 <input id="em" type="email" placeholder="Correo" autocomplete="username"><input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password">
 <div class="err" id="lerr"></div><button class="btn" id="lgo" style="width:100%">Entrar</button></div>
@@ -582,4 +583,4 @@ function pMiComercio(){
 }
 
 arrancar();
-</script></body></html>
+</script><script src="comercio-extras.js"></script></body></html>
