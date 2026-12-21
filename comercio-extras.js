@@ -245,3 +245,13 @@
     aside.appendChild(b);
   }
 })();
+
+// "Salir" también arriba, siempre visible en la barra superior.
+(function () {
+  const top = document.querySelector('.top');
+  if (!top || document.getElementById('outTop')) return;
+  const b = document.createElement('button'); b.id = 'outTop'; b.textContent = 'Salir';
+  b.style.cssText = 'margin-left:auto;background:#d33;color:#fff;border:0;border-radius:8px;padding:8px 16px;font-weight:700;cursor:pointer';
+  b.onclick = () => document.getElementById('out').click();
+  top.appendChild(b);
+})();
