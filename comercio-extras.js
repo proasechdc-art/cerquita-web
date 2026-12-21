@@ -230,3 +230,18 @@
   document.head.appendChild(st);
   if (typeof store !== 'undefined' && store && view === 'pedidos') pintar();
 })();
+
+// Botón "Salir" siempre visible (en celular el bloque lateral con "Salir" se oculta).
+(function () {
+  if (!document.getElementById('out2css')) {
+    const s = document.createElement('style'); s.id = 'out2css';
+    s.textContent = '@media(min-width:901px){aside{overflow-y:auto}aside .me{position:sticky;bottom:0;flex-shrink:0;box-shadow:0 -8px 8px -4px #0a2a3c}aside .nav{flex-shrink:0}}#out2{display:none}@media(max-width:900px){aside #out2{display:inline-block;margin-left:auto;background:#d33;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700}}';
+    document.head.appendChild(s);
+  }
+  const aside = document.querySelector('aside');
+  if (aside && !document.getElementById('out2')) {
+    const b = document.createElement('button'); b.id = 'out2'; b.className = 'btn s sm'; b.textContent = 'Cerrar sesión';
+    b.onclick = () => document.getElementById('out').click();
+    aside.appendChild(b);
+  }
+})();
