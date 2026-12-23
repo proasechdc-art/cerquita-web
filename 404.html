@@ -48,7 +48,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-CO');
 const okUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
-const CAT={restaurantes:'Restaurantes',supermercados:'Supermercados',farmacias:'Farmacias',mascotas:'Mascotas',belleza:'Belleza',papelerias:'Papelería'};
+const CAT={restaurantes:'Restaurantes',supermercados:'Supermercados',farmacias:'Farmacias',mascotas:'Mascotas',belleza:'Belleza',papelerias:'Papelería',tiendas:'Tiendas',legumbrerias:'Legumbrería',licoreras:'Licorera',miscelaneas:'Miscelánea',panaderias:'Panadería',carnicerias:'Carnicería',pescaderias:'Pescadería',cafeterias:'Cafetería',heladerias:'Heladería'};
 const APP='https://play.google.com/store/apps/details?id=com.proasech.cerquita';
 const DN=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 let D=null,ID='',cat='Todo',q='',cart={},user=null,role=null,pinLL=null,pmap=null,pmk=null,cfg=null,sel={dt:'normal',muni:null,pay:'cash',coupon:null,noaddr:false};

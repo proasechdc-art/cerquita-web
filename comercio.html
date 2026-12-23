@@ -71,7 +71,7 @@ label{display:block;font-weight:700;font-size:12px;color:var(--m);margin:12px 0 
 <main><div class="top"><h2 id="vt">Pedidos</h2><span id="topx"></span></div><div class="pad" id="view"></div></main></div>
 
 <div class="modal" id="pm"><div class="mb"><h3 id="pmt" style="margin-top:0">Producto</h3>
-<label>Nombre</label><input id="pn"><label>Precio (pesos)</label><input id="pp" type="text" inputmode="numeric" placeholder="Precio completo, ej. 25000"><label>Categoría (opcional)</label><input id="pc"><label>Foto (opcional)</label><input id="pf" type="file" accept="image/*">
+<label>Nombre</label><input id="pn"><label>Precio (pesos)</label><input id="pp" type="text" inputmode="numeric" placeholder="Precio completo, ej. 25000"><label>Categoría (opcional)</label><select id="pcs" style="width:100%"></select><input id="pc" placeholder="Nombre de la nueva categoría" maxlength="40" style="display:none;margin-top:6px"><label>Foto (opcional)</label><input id="pf" type="file" accept="image/*">
 <div class="err" id="perr"></div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn s" id="pcan" style="flex:1">Cancelar</button><button class="btn" id="psave" style="flex:1">Guardar</button></div></div></div>
 <div class="modal" id="gm"><div class="mb"><h3 style="margin-top:0">Registrar un gasto</h3>
 <label>Fecha</label><input id="gf" type="date"><label>Concepto</label><input id="gc" placeholder="Ej: Arriendo del local"><label>Categoría</label><select id="gk" style="width:100%"><option>Arriendo</option><option>Nómina</option><option>Servicios</option><option>Compras e inventario</option><option>Transporte</option><option>Impuestos</option><option>Otros</option></select><label>Valor (pesos)</label><input id="gv" type="number" inputmode="numeric" min="1">
@@ -131,7 +131,7 @@ async function cargarPedidos(){
   if(view==='mapa')pintar();else if((view==='pedidos'||view==='ventas'||view==='conta')&&s2!==sig)pintar();
   sig=s2;
 }
-async function cargarProductos(){const {data}=await sb.from('products').select('*').eq('store_id',store.id).order('name');prods=data||[];if(view==='productos')pintar()}
+async function cargarProductos(){const {data}=await sb.from('products').select('*').eq('store_id',store.id).order('name');prods=data||[];await cargarCats();if(view==='productos')pintar()}
 function pintar(){({pedidos:pPedidos,mapa:pMapa,productos:pProductos,ventas:pVentas,conta:pConta,dinero:pMiDinero,promos:pPromos,tienda:pTienda,horarios:pHorarios,micomercio:pMiComercio})[view]()}
 
 // ---------- pedidos ----------
@@ -169,20 +169,106 @@ async function accion(a,id,btn){
 }
 
 // ---------- productos ----------
+const PLANT={
+  restaurantes:['Entradas','Platos fuertes','Comida rápida','Sopas','Postres','Bebidas','Combos'],
+  supermercados:['Granos','Carnes frías','Lácteos','Frutas y verduras','Carnes y pollo','Panadería','Bebidas','Snacks y dulces','Aseo del hogar','Cuidado personal'],
+  farmacias:['Medicamentos','Vitaminas y suplementos','Cuidado personal','Bebés','Primeros auxilios','Dermocosméticos'],
+  mascotas:['Alimento para perros','Alimento para gatos','Accesorios','Higiene','Juguetes','Medicamentos'],
+  belleza:['Maquillaje','Cuidado de la piel','Cabello','Perfumes','Uñas','Accesorios'],
+  papelerias:['Cuadernos','Útiles escolares','Impresiones y copias','Arte y manualidades','Oficina','Libros'],
+  panaderias:['Pan','Pasteles y tortas','Galletas','Salados','Bebidas'],
+  legumbrerias:['Frutas','Verduras','Hortalizas y tubérculos','Hierbas y aliños','Legumbres secas','Huevos'],
+  licoreras:['Cervezas','Aguardientes','Ron','Whisky','Vinos','Gaseosas y mezcladores','Snacks'],
+  miscelaneas:['Aseo','Bebidas','Snacks y dulces','Papelería','Recargas y tecnología','Hogar','Juguetes'],
+  tiendas:['Abarrotes','Bebidas','Snacks','Aseo','Lácteos'],
+  cafeterias:['Cafés','Bebidas frías','Pasabocas','Postres'],
+  heladerias:['Helados','Malteadas','Postres','Adiciones'],
+  carnicerias:['Res','Cerdo','Pollo','Embutidos','Menudencias'],
+  pescaderias:['Pescados','Mariscos','Congelados']
+};
+const PLANT_GEN=['Más vendidos','Ofertas','Otros'];
+const sugeridas=()=>PLANT[store.category]||PLANT_GEN;
+let pcats=[],pFil='Todo',pMgr=false,pSel=new Set();
+async function cargarCats(){const {data}=await sb.from('store_categories').select('*').eq('store_id',store.id).order('position').order('name');pcats=data||[]}
+const cuenta=n=>prods.filter(p=>p.category===n).length;
 function pProductos(){
   $('topx').innerHTML='';
-  $('view').innerHTML='<div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap"><input id="q" placeholder="Buscar producto…" style="flex:1;min-width:200px"><a class="btn s" style="text-decoration:none" href="cargar-productos.html">Cargar desde Excel</a><button class="btn" id="np">+ Nuevo producto</button></div><div class="card" style="overflow:auto"><table><thead><tr><th></th><th>Producto</th><th>Categoría</th><th>Precio</th><th>Disponible</th><th></th></tr></thead><tbody id="pb"></tbody></table></div>';
-  $('q').oninput=filaProd;$('np').onclick=()=>abrirProd(null);filaProd();
+  let sc=false;try{sc=localStorage.getItem('sinclas-'+store.id)==='1'}catch(e){}
+  const hayCat=pcats.length>0,sinCat=prods.filter(p=>!p.category).length;
+  let h='';
+  if(!hayCat&&!sc&&!pMgr&&!prods.some(p=>p.category)){
+    h+='<div class="card" style="border:2px solid #0E8F5B"><h3 style="margin-top:0">¿Cómo quieres organizar tus productos?</h3><p style="color:var(--m);margin:0 0 12px">Con categorías (por ejemplo Granos, Carnes frías, Lácteos) tus clientes encuentran todo más rápido. Si prefieres, súbelos todos juntos y clasifícalos después.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="e1">Con categorías (recomendado)</button><button class="btn s" id="e2">Subir sin clasificar</button></div></div>';
+  }
+  h+='<div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap"><input id="q" placeholder="Buscar producto…" style="flex:1;min-width:200px"><button class="btn s" id="bcat">'+(pMgr?'Cerrar categorías':'Categorías')+'</button><a class="btn s" style="text-decoration:none" href="cargar-productos.html">Cargar desde Excel</a><button class="btn" id="np">+ Nuevo producto</button></div>';
+  if(pMgr)h+=htmlMgr();
+  if(hayCat){
+    h+='<div class="chips"><button class="chip'+(pFil==='Todo'?' on':'')+'" data-f="Todo">Todo ('+prods.length+')</button>'+pcats.map((c,i)=>'<button class="chip'+(pFil===c.name?' on':'')+'" data-fi="'+i+'">'+esc(c.name)+' ('+cuenta(c.name)+')</button>').join('')+(sinCat?'<button class="chip'+(pFil==='__none'?' on':'')+'" data-f="__none">Sin clasificar ('+sinCat+')</button>':'')+'</div>';
+  }
+  h+='<div id="bulk"></div><div class="card" style="overflow:auto"><table><thead><tr><th><input type="checkbox" id="sall" aria-label="Elegir todos"></th><th></th><th>Producto</th><th>Categoría</th><th>Precio</th><th>Disponible</th><th></th></tr></thead><tbody id="pb"></tbody></table></div>';
+  $('view').innerHTML=h;
+  $('q').oninput=filaProd;$('np').onclick=()=>abrirProd(null);
+  $('bcat').onclick=()=>{pMgr=!pMgr;pProductos()};
+  if($('e1'))$('e1').onclick=()=>{pMgr=true;pProductos()};
+  if($('e2'))$('e2').onclick=()=>{try{localStorage.setItem('sinclas-'+store.id,'1')}catch(e){}pProductos()};
+  document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{pFil=b.dataset.f;pSel.clear();pProductos()});
+  document.querySelectorAll('[data-fi]').forEach(b=>b.onclick=()=>{pFil=pcats[+b.dataset.fi].name;pSel.clear();pProductos()});
+  if(pMgr)ligaMgr();
+  filaProd();
 }
+function htmlMgr(){
+  const sug=sugeridas().filter(n=>!pcats.some(c=>c.name.toLowerCase()===n.toLowerCase()));
+  return '<div class="card"><h3 style="margin-top:0">Mis categorías</h3>'+
+  (pcats.length?pcats.map((c,i)=>'<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--l)"><b style="flex:1">'+esc(c.name)+' <span style="color:var(--m);font-weight:400">('+cuenta(c.name)+')</span></b><button class="btn s sm" data-cu="'+i+'" aria-label="Subir">↑</button><button class="btn s sm" data-cd="'+i+'" aria-label="Bajar">↓</button><button class="btn s sm" data-cr="'+i+'">Renombrar</button><button class="btn r sm" data-cx="'+i+'">Quitar</button></div>').join(''):'<p style="color:var(--m)">Todavía no tienes categorías.</p>')+
+  '<div style="display:flex;gap:8px;margin-top:12px"><input id="ncat" maxlength="40" placeholder="Nueva categoría, ej. Granos" style="flex:1"><button class="btn" id="acat">Agregar</button></div>'+
+  (sug.length?'<p style="margin:14px 0 6px;color:var(--m)">Sugeridas para tu tipo de negocio (toca para agregar):</p><div class="chips" style="margin-bottom:8px">'+sug.map(n=>'<button class="chip" data-sg="'+esc(n)+'">+ '+esc(n)+'</button>').join('')+'</div><button class="btn s sm" id="asug">Agregar todas las sugeridas</button>':'')+
+  '<p style="color:var(--m);font-size:12px;margin:12px 0 0">Si quitas una categoría, sus productos no se borran: quedan sin clasificar.</p></div>';
+}
+async function pAddCats(names){
+  const ex=new Set(pcats.map(c=>c.name.toLowerCase()));let pos=pcats.reduce((a,c)=>Math.max(a,c.position||0),0);const rows=[];
+  for(const n0 of names){const n=String(n0).trim();if(!n||n.length>40||ex.has(n.toLowerCase()))continue;ex.add(n.toLowerCase());rows.push({store_id:store.id,name:n,position:++pos})}
+  if(!rows.length){toast('Esa categoría ya existe o está vacía');return}
+  const {error}=await sb.from('store_categories').insert(rows);if(error)return toast(error.message);
+  await cargarCats();pProductos();
+}
+async function pReorden(i,d){
+  const j=i+d;if(j<0||j>=pcats.length)return;const a=pcats.slice();[a[i],a[j]]=[a[j],a[i]];
+  const r=await Promise.all(a.map((c,k)=>sb.from('store_categories').update({position:k+1}).eq('id',c.id)));
+  const er=r.find(x=>x.error);if(er)return toast(er.error.message);
+  await cargarCats();pProductos();
+}
+function ligaMgr(){
+  $('acat').onclick=()=>pAddCats([$('ncat').value]);
+  $('ncat').onkeydown=e=>{if(e.key==='Enter')pAddCats([$('ncat').value])};
+  document.querySelectorAll('[data-sg]').forEach(b=>b.onclick=()=>pAddCats([b.dataset.sg]));
+  if($('asug'))$('asug').onclick=()=>pAddCats(sugeridas());
+  document.querySelectorAll('[data-cu]').forEach(b=>b.onclick=()=>pReorden(+b.dataset.cu,-1));
+  document.querySelectorAll('[data-cd]').forEach(b=>b.onclick=()=>pReorden(+b.dataset.cd,1));
+  document.querySelectorAll('[data-cr]').forEach(b=>b.onclick=async()=>{const c=pcats[+b.dataset.cr];const n=prompt('Nuevo nombre para "'+c.name+'"',c.name);if(n==null||!n.trim()||n.trim()===c.name)return;const {error}=await sb.rpc('store_cat_rename',{p_store:store.id,p_old:c.name,p_new:n.trim()});if(error)return toast(error.message);if(pFil===c.name)pFil='Todo';await cargarProductos()});
+  document.querySelectorAll('[data-cx]').forEach(b=>b.onclick=async()=>{const c=pcats[+b.dataset.cx];if(!confirm('¿Quitar la categoría "'+c.name+'"? Sus '+cuenta(c.name)+' productos NO se borran: quedan sin clasificar.'))return;const {error}=await sb.rpc('store_cat_delete',{p_store:store.id,p_name:c.name});if(error)return toast(error.message);if(pFil===c.name)pFil='Todo';await cargarProductos()});
+}
+function optsCat(sel){return '<option value="">Sin clasificar</option>'+pcats.map(c=>'<option value="'+esc(c.name)+'"'+(c.name===sel?' selected':'')+'>'+esc(c.name)+'</option>').join('')}
 function filaProd(){
-  const q=($('q').value||'').toLowerCase();const l=prods.filter(p=>String(p.name).toLowerCase().includes(q));
-  $('pb').innerHTML=l.map(p=>'<tr><td>'+(p.image_url?'<img class="th" src="'+esc(p.image_url)+'" loading="lazy">':'<div class="th"></div>')+'</td><td><b>'+esc(p.name)+'</b></td><td>'+esc(p.category||'')+'</td><td><b>'+money(p.price)+'</b></td><td><button class="sw '+(p.available!==false?'on':'')+'" data-t="'+p.id+'" title="Disponible"></button></td><td style="white-space:nowrap"><button class="btn s sm" data-e="'+p.id+'">Editar</button> <button class="btn r sm" data-d="'+p.id+'">Borrar</button></td></tr>').join('')||'<tr><td colspan="6" class="empty">No hay productos. Crea uno o cárgalos desde Excel.</td></tr>';
+  const q=($('q').value||'').toLowerCase();
+  const l=prods.filter(p=>String(p.name).toLowerCase().includes(q)&&(pFil==='Todo'||(pFil==='__none'?!p.category:p.category===pFil)));
+  $('pb').innerHTML=l.map(p=>'<tr><td><input type="checkbox" data-s="'+p.id+'"'+(pSel.has(p.id)?' checked':'')+' aria-label="Elegir"></td><td>'+(p.image_url?'<img class="th" src="'+esc(p.image_url)+'" loading="lazy">':'<div class="th"></div>')+'</td><td><b>'+esc(p.name)+'</b></td><td>'+(pcats.length?'<select data-c="'+p.id+'" style="max-width:170px">'+optsCat(p.category)+(p.category&&!pcats.some(c=>c.name===p.category)?'<option selected>'+esc(p.category)+'</option>':'')+'</select>':esc(p.category||''))+'</td><td><b>'+money(p.price)+'</b></td><td><button class="sw '+(p.available!==false?'on':'')+'" data-t="'+p.id+'" title="Disponible"></button></td><td style="white-space:nowrap"><button class="btn s sm" data-e="'+p.id+'">Editar</button> <button class="btn r sm" data-d="'+p.id+'">Borrar</button></td></tr>').join('')||'<tr><td colspan="7" class="empty">No hay productos'+(pFil!=='Todo'?' en esta categoría':'. Crea uno o cárgalos desde Excel')+'.</td></tr>';
   document.querySelectorAll('[data-t]').forEach(b=>b.onclick=async()=>{const p=prods.find(x=>x.id===b.dataset.t);const {error}=await sb.from('products').update({available:p.available===false}).eq('id',p.id);if(error)return toast(error.message);p.available=p.available===false;filaProd()});
   document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>abrirProd(prods.find(x=>x.id===b.dataset.e)));
   document.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{const p=prods.find(x=>x.id===b.dataset.d);if(!confirm('¿Borrar "'+p.name+'"?'))return;const {error}=await sb.from('products').delete().eq('id',p.id);if(error)return toast(error.message);cargarProductos()});
+  document.querySelectorAll('[data-c]').forEach(s=>s.onchange=async()=>{const {error}=await sb.from('products').update({category:s.value||null}).eq('id',s.dataset.c);if(error)return toast(error.message);toast('Categoría guardada');await cargarProductos()});
+  document.querySelectorAll('[data-s]').forEach(c=>c.onchange=()=>{c.checked?pSel.add(c.dataset.s):pSel.delete(c.dataset.s);pintaBulk()});
+  $('sall').onchange=e=>{l.forEach(p=>e.target.checked?pSel.add(p.id):pSel.delete(p.id));filaProd();pintaBulk()};
+  pintaBulk();
 }
-function abrirProd(p){editing=p;$('pmt').textContent=p?'Editar producto':'Nuevo producto';$('pn').value=p?p.name:'';$('pp').value=p?p.price:'';$('pc').value=p?(p.category||''):'';$('pf').value='';$('perr').textContent='';$('pm').classList.add('show')}
+function pintaBulk(){
+  const b=$('bulk');if(!b)return;
+  if(!pSel.size||!pcats.length){b.innerHTML='';return}
+  b.innerHTML='<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px"><b>'+pSel.size+' elegidos</b><span>Mover a:</span><select id="bm">'+optsCat('')+'</select><button class="btn sm" id="bgo">Mover</button><button class="btn s sm" id="bno">Quitar selección</button></div>';
+  $('bno').onclick=()=>{pSel.clear();filaProd()};
+  $('bgo').onclick=async()=>{const v=$('bm').value||null;const {error}=await sb.from('products').update({category:v}).in('id',[...pSel]);if(error)return toast(error.message);toast('Productos movidos');pSel.clear();await cargarProductos()};
+}
+function abrirProd(p){editing=p;$('pmt').textContent=p?'Editar producto':'Nuevo producto';$('pn').value=p?p.name:'';$('pp').value=p?p.price:'';$('pcs').innerHTML=optsCat(p?p.category:(pFil!=='Todo'&&pFil!=='__none'?pFil:''))+(p&&p.category&&!pcats.some(c=>c.name===p.category)?'<option value="'+esc(p.category)+'" selected>'+esc(p.category)+'</option>':'')+'<option value="__new">+ Nueva categoría…</option>';$('pc').value='';$('pc').style.display='none';$('pf').value='';$('perr').textContent='';$('pm').classList.add('show')}
 $('pcan').onclick=()=>$('pm').classList.remove('show');
+$('pcs').onchange=()=>{const n=$('pcs').value==='__new';$('pc').style.display=n?'block':'none';if(n)$('pc').focus()};
 function reducir(file){return new Promise((ok,ko)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?ok(b):ko(new Error('No pude leer la foto')),'image/jpeg',.82)};im.onerror=()=>ko(new Error('No pude leer la foto'));im.src=URL.createObjectURL(file)})}
 function leerPrecio(t){const x=String(t||'').replace(/[$\s]/g,'');if(/^\d{1,3}([.,]\d{3})+$/.test(x))return parseInt(x.replace(/[.,]/g,''),10);const d=x.match(/^(\d+)[.,]\d{1,2}$/);return d?parseInt(d[1],10):(parseInt(x.replace(/\D/g,''),10)||0)}
 $('psave').onclick=async()=>{
@@ -191,7 +277,7 @@ $('psave').onclick=async()=>{
   try{
     let url=editing?editing.image_url:null;const f=$('pf').files[0];
     if(f){const blob=await reducir(f);const path=me.id+'/prod-'+store.id+'-'+Date.now()+'.jpg';const up=await sb.storage.from('fotos').upload(path,blob,{contentType:'image/jpeg'});if(up.error)throw up.error;url=sb.storage.from('fotos').getPublicUrl(path).data.publicUrl}
-    const row={name:n,price:pr,category:$('pc').value.trim()||null,image_url:url};
+    const row={name:n,price:pr,category:(($('pcs').value==='__new'?$('pc').value:$('pcs').value).trim().slice(0,40))||null,image_url:url};
     const r=editing?await sb.from('products').update(row).eq('id',editing.id):await sb.from('products').insert({...row,store_id:store.id});
     if(r.error)throw r.error;$('pm').classList.remove('show');await cargarProductos();toast('Producto guardado');
   }catch(e){$('perr').textContent=e.message||String(e)}
@@ -442,7 +528,7 @@ function rHorarios(){
 }
 
 // ---------- mi comercio ----------
-const CATS=[['restaurantes','Restaurantes'],['supermercados','Supermercados'],['farmacias','Farmacias'],['mascotas','Mascotas'],['belleza','Belleza'],['papelerias','Papelería']];
+const CATS=[['restaurantes','Restaurantes'],['supermercados','Supermercados'],['farmacias','Farmacias'],['tiendas','Tiendas'],['mascotas','Mascotas'],['legumbrerias','Legumbrerías'],['licoreras','Licoreras'],['miscelaneas','Misceláneas'],['panaderias','Panaderías y reposterías'],['carnicerias','Carnicerías'],['pescaderias','Pescaderías'],['cafeterias','Cafeterías'],['heladerias','Heladerías'],['belleza','Belleza y cosméticos'],['papelerias','Papelerías y librerías'],['ropa','Ropa y moda'],['calzado','Calzado'],['florerias','Florerías'],['regalos','Regalos y detalles'],['tecnologia','Tecnología y celulares'],['ferreterias','Ferreterías'],['hogar','Hogar y decoración'],['jugueterias','Jugueterías'],['viveros','Viveros y plantas'],['limpieza','Productos de limpieza'],['bebes','Productos para bebés'],['vehiculos','Accesorios para vehículos'],['deportes','Deportes y ejercicio'],['videojuegos','Videojuegos']];
 let pmap=null,pmk=null,plat=null,plng=null,pfoto=null;
 // ---------- Botón de pánico ----------
 const PAN={ctx:null,osc:null,tm:null,id:null,hold:null,raf:null,on:false,muted:false};

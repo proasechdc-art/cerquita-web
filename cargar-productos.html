@@ -48,15 +48,29 @@ async function entrar(){
  const{data:ts}=await q;$('#rol').textContent=esAdmin?'Eres administrador: puedes elegir cualquier comercio.':'';
  $('#tienda').innerHTML='';(ts||[]).forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.name;$('#tienda').appendChild(o)});
  if(!(ts||[]).length)$('#rol').textContent='Esta cuenta no tiene un comercio.';
+ await cargaCats();
 }
-$('#plantilla').addEventListener('click',()=>{
+const PLANT={restaurantes:['Entradas','Platos fuertes','Comida rápida','Sopas','Postres','Bebidas','Combos'],supermercados:['Granos','Carnes frías','Lácteos','Frutas y verduras','Carnes y pollo','Panadería','Bebidas','Snacks y dulces','Aseo del hogar','Cuidado personal'],farmacias:['Medicamentos','Vitaminas y suplementos','Cuidado personal','Bebés','Primeros auxilios','Dermocosméticos'],mascotas:['Alimento para perros','Alimento para gatos','Accesorios','Higiene','Juguetes','Medicamentos'],belleza:['Maquillaje','Cuidado de la piel','Cabello','Perfumes','Uñas','Accesorios'],papelerias:['Cuadernos','Útiles escolares','Impresiones y copias','Arte y manualidades','Oficina','Libros'],panaderias:['Pan','Pasteles y tortas','Galletas','Salados','Bebidas'],legumbrerias:['Frutas','Verduras','Hortalizas y tubérculos','Hierbas y aliños','Legumbres secas','Huevos'],licoreras:['Cervezas','Aguardientes','Ron','Whisky','Vinos','Gaseosas y mezcladores','Snacks'],miscelaneas:['Aseo','Bebidas','Snacks y dulces','Papelería','Recargas y tecnología','Hogar','Juguetes'],tiendas:['Abarrotes','Bebidas','Snacks','Aseo','Lácteos'],cafeterias:['Cafés','Bebidas frías','Pasabocas','Postres'],heladerias:['Helados','Malteadas','Postres','Adiciones'],carnicerias:['Res','Cerdo','Pollo','Embutidos','Menudencias'],pescaderias:['Pescados','Mariscos','Congelados']};
+let catsTienda=[],tipoTienda='';
+async function cargaCats(){
+ const id=$('#tienda').value;catsTienda=[];tipoTienda='';if(!id)return;
+ const[{data:st},{data:cs}]=await Promise.all([sb.from('stores').select('category').eq('id',id).maybeSingle(),sb.from('store_categories').select('name').eq('store_id',id).order('position')]);
+ tipoTienda=(st&&st.category)||'';catsTienda=(cs||[]).map(c=>c.name);if(filas.length)mostrar();
+}
+$('#tienda').addEventListener('change',cargaCats);
+$('#plantilla').addEventListener('click',async()=>{
+ await cargaCats();
+ const lista=catsTienda.length?catsTienda:(PLANT[tipoTienda]||['Más vendidos','Ofertas','Otros']);
+ const c1=lista[0]||'Categoría 1',c2=lista[1]||lista[0]||'Categoría 2';
  const wb=XLSX.utils.book_new();
  const filas=[['N°','Nombre','Categoría','Descripción','Precio','Disponible (Sí/No)','Enlace de imagen'],
-  [1,'Hamburguesa clásica','Hamburguesas','Carne de res, queso, lechuga y tomate',18000,'Sí',''],
-  [2,'Gaseosa 400 ml','Bebidas','Sabores surtidos',3500,'Sí','']];
- const ws=XLSX.utils.aoa_to_sheet(filas);ws['!cols']=[{wch:6},{wch:28},{wch:18},{wch:40},{wch:10},{wch:18},{wch:36}];XLSX.utils.book_append_sheet(wb,ws,'Productos');
- const ins=[['Cómo llenar la plantilla'],['N°: número de cada producto (1, 2, 3…). Sirve para unir las fotos: la foto 1.jpg o la página 1 del PDF va con el producto N° 1.'],['Nombre: obligatorio. Si ya existe un producto con ese nombre, se actualiza.'],['Categoría: opcional (por ejemplo Bebidas, Postres). Agrupa tus productos en el menú.'],['Descripción: opcional, hasta 2 líneas se muestran al cliente.'],['Precio: obligatorio, solo números (por ejemplo 18000).'],['Disponible: Sí o No. Con No el producto aparece como Agotado.'],['Enlace de imagen: opcional, debe empezar por https://'],['Borra las dos filas de ejemplo antes de subir tu archivo.']];
+  [1,'Producto de ejemplo 1',c1,'Descripción corta (opcional)',12000,'Sí',''],
+  [2,'Producto de ejemplo 2',c2,'',3500,'Sí','']];
+ const ws=XLSX.utils.aoa_to_sheet(filas);ws['!cols']=[{wch:6},{wch:28},{wch:22},{wch:40},{wch:10},{wch:18},{wch:36}];XLSX.utils.book_append_sheet(wb,ws,'Productos');
+ const ins=[['Cómo llenar la plantilla'],['N°: número de cada producto (1, 2, 3…). Sirve para unir las fotos: la foto 1.jpg o la página 1 del PDF va con el producto N° 1.'],['Nombre: obligatorio. Si ya existe un producto con ese nombre, se actualiza.'],['Categoría: escríbela igual que en la hoja "Categorías". Si escribes una nueva, se crea sola. Si la dejas vacía, el producto queda sin clasificar.'],['Descripción: opcional, hasta 2 líneas se muestran al cliente.'],['Precio: obligatorio, el valor completo en pesos (por ejemplo 18000 o 18.000). Mínimo 100.'],['Disponible: Sí o No. Con No el producto aparece como Agotado.'],['Enlace de imagen: opcional, debe empezar por https://'],['Borra las dos filas de ejemplo antes de subir tu archivo.']];
  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(ins),'Instrucciones');
+ const wc=XLSX.utils.aoa_to_sheet([[catsTienda.length?'Tus categorías':'Categorías sugeridas para tu tipo de negocio']].concat(lista.map(x=>[x])));wc['!cols']=[{wch:34}];
+ XLSX.utils.book_append_sheet(wb,wc,'Categorías');
  XLSX.writeFile(wb,'plantilla-productos-cerquita.xlsx');
 });
 let fotos={};
@@ -122,7 +136,7 @@ function mostrar(){
  const cab=['N°','Foto','Nombre','Categoría','Precio','Disponible','Estado',''];
  const t=document.createElement('table');t.innerHTML='<thead><tr>'+cab.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead>';const tb=document.createElement('tbody');
  filas.forEach(f=>{const tr=document.createElement('tr');if(f.err)tr.className='bad';
-  const celdas=[f.num,null,f.nombre,f.categoria,f.precio,f.disponible,f.err||(fotos[f.num]?'Listo · con foto':(f.imagen?'Listo · con enlace de imagen':'Listo · sin foto')),null];
+  const nuevaCat=f.categoria&&catsTienda.length&&!catsTienda.some(c=>norm(c)===norm(f.categoria));const celdas=[f.num,null,f.nombre,f.categoria||'Sin clasificar',f.precio,f.disponible,f.err||((fotos[f.num]?'Listo · con foto':(f.imagen?'Listo · con enlace de imagen':'Listo · sin foto'))+(nuevaCat?' · categoría nueva (se creará)':'')),null];
   celdas.forEach((v,i)=>{const td=document.createElement('td');
    if(i===1){if(fotos[f.num]){const im=document.createElement('img');im.className='th';im.src=fotos[f.num].url;td.appendChild(im)}else{const d=document.createElement('div');d.className='sinf';d.textContent='?';td.appendChild(d)}}
    else if(i===7){if(!f.err){const b=document.createElement('button');b.className='btn s mini';b.textContent=fotos[f.num]?'Cambiar foto':'Poner foto';b.onclick=()=>ponerFoto(f.num);td.appendChild(b)}}
