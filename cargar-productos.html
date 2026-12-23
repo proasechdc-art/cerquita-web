@@ -76,8 +76,8 @@ $('#arch').addEventListener('change',async e=>{
   const crudo=XLSX.utils.sheet_to_json(hoja,{defval:''});
   crudo.forEach((r,i)=>{const o={};Object.keys(r).forEach(k=>{const m=MAP[norm(k)];if(m)o[m]=String(r[k]).trim()});
    if(!Object.keys(o).length)return;
-   const precio=parseInt(String(o.precio||'').replace(/[^0-9]/g,''),10);
-   const err=!o.nombre?'Falta el nombre':(isNaN(precio)?'Precio no válido':'');
+   const precio=(()=>{const x=String(o.precio==null?'':o.precio).replace(/[$\s]/g,'');if(/^\d{1,3}([.,]\d{3})+$/.test(x))return parseInt(x.replace(/[.,]/g,''),10);const d=x.match(/^(\d+)[.,]\d{1,2}$/);return d?parseInt(d[1],10):parseInt(x.replace(/[^0-9]/g,''),10)})();
+   const err=!o.nombre?'Falta el nombre':(isNaN(precio)?'Precio no válido':(precio<100?'Precio muy bajo (menos de $100). Escríbelo completo, ej. 25000':''));
    const n=parseInt(String(o.num||'').replace(/[^0-9]/g,''),10);
    filas.push({fila:i+2,num:String(isNaN(n)?i+1:n),nombre:o.nombre||'',categoria:o.categoria||'',descripcion:o.descripcion||'',precio:isNaN(precio)?'':precio,disponible:o.disponible||'',imagen:o.imagen||'',err});});
   mostrar();
