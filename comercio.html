@@ -17,7 +17,7 @@ main{margin-left:230px;min-height:100vh}
 .top{background:#fff;border-bottom:1px solid var(--l);padding:14px 24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:5}.top h2{margin:0;font-size:19px;flex:1}
 .pill{border-radius:16px;padding:7px 14px;font-weight:700;font-size:13px;border:1px solid var(--l);background:#fff}.pill.on{background:#E8F6EE;border-color:var(--g);color:#14703A}.pill.off{background:#FDE2E2;border-color:#F4B4B4;color:var(--r)}
 .pad{padding:20px 24px}
-.cols{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:14px;align-items:start;overflow-x:auto}
+.cols{display:grid;grid-template-columns:repeat(5,minmax(230px,1fr));gap:14px;align-items:start;overflow-x:auto}
 .col{background:#E9EEF1;border-radius:14px;padding:12px;min-height:200px}.col h3{margin:0 0 10px;font-size:14px;display:flex;align-items:center;gap:8px}.col h3 i{width:10px;height:10px;border-radius:50%;display:inline-block}.col h3 span{margin-left:auto;color:var(--m)}
 .oc{background:#fff;border:1px solid var(--l);border-radius:12px;padding:12px;margin-bottom:10px}.oc.new{border-color:var(--o);box-shadow:0 0 0 2px #F26B2133}
 .oc .h{display:flex;justify-content:space-between;font-weight:800}.oc .h span{color:var(--m);font-weight:500;font-size:12px}
@@ -140,11 +140,11 @@ function pTopx(){
   $('snd').onclick=()=>{sound=!sound;if(sound){beep()}pTopx()};
   $('opn').onclick=async()=>{const nuevo=!store.is_open;const upd=store.hours_enabled?{manual_pause:!nuevo,is_open:nuevo}:{is_open:nuevo};if(store.hours_enabled)toast(nuevo?'Reanudado: el horario automático volverá a controlar el estado.':'Pausado: no recibirás pedidos hasta que reanudes.');const {data,error}=await sb.from('stores').update(upd).eq('id',store.id).select().single();if(error)return toast(error.message);store=data;pTopx()};
 }
-const COLS=[['pending','Nuevos','#F26B21'],['preparing','Preparando','#1E6BFF'],['ready','Listos para recoger','#1DB954'],['on_way','En camino','#6C4BD6']];
+const COLS=[['pending','Nuevos','#F26B21'],['preparing','Preparando','#1E6BFF'],['ready','Listos para recoger','#1DB954'],['on_way','En camino','#6C4BD6'],['delivered','Entregados hoy','#0B8A3E']];
 function pPedidos(){
   pTopx();
-  const act=orders.filter(o=>COLS.some(c=>c[0]===o.status));
-  $('view').innerHTML='<div class="cols">'+COLS.map(([k,t,c])=>{const l=act.filter(o=>o.status===k).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+  const hoyD=new Date().toDateString();const act=orders.filter(o=>COLS.some(c=>c[0]===o.status)&&(o.status!=='delivered'||new Date(o.delivered_at||o.created_at).toDateString()===hoyD));
+  $('view').innerHTML='<div class="cols">'+COLS.map(([k,t,c])=>{const l=act.filter(o=>o.status===k).sort((a,b)=>k==='delivered'?new Date(b.delivered_at||b.created_at)-new Date(a.delivered_at||a.created_at):new Date(a.created_at)-new Date(b.created_at));
     return '<div class="col"><h3><i style="background:'+c+'"></i>'+t+'<span>'+l.length+'</span></h3>'+(l.map(card).join('')||'<div class="empty">Sin pedidos</div>')+'</div>'}).join('')+'</div>';
   document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>accion(b.dataset.a,b.dataset.id,b));
 }
@@ -155,6 +155,7 @@ function card(o){
   if(o.status==='pending')b='<button class="btn" data-a="preparing" data-id="'+o.id+'">Aceptar y preparar</button><button class="btn r sm" data-a="cancel" data-id="'+o.id+'">Rechazar</button>';
   else if(o.status==='preparing')b='<button class="btn b" data-a="ready" data-id="'+o.id+'">Marcar listo</button><button class="btn r sm" data-a="cancel" data-id="'+o.id+'">Cancelar</button>';
   else if(o.status==='ready')b='<button class="btn r sm" data-a="cancel" data-id="'+o.id+'">Cancelar</button>';
+  else if(o.status==='delivered')b='<span class="m" style="color:#0B8A3E;font-weight:700">✅ Entregado al cliente'+(o.delivered_at?' · '+ago(o.delivered_at):'')+'</span>';
   else b='<span class="m">Tu pedido va hacia el cliente</span>';
   return '<div class="oc'+(o.status==='pending'?' new':'')+'"><div class="h">Pedido #'+esc(o.id.slice(0,4).toUpperCase())+'<span>'+ago(o.created_at)+'</span></div>'+tags+'<ul>'+it+'</ul><div class="m">'+esc(o.barrio||'')+(o.address?' · '+esc(o.address):'')+'</div><div class="tot"><span>'+money(o.subtotal)+'</span><span class="m">'+(o.payment_method==='cash'?'Efectivo':'Electrónico')+'</span></div><div class="acts">'+b+'</div></div>';
 }
