@@ -68,7 +68,7 @@ const VISTAS = {
     const panico = (pn || []).filter((x) => x.status === 'ACTIVA').length;
     const item = (ic, txt, num, k, sub, rj) => `<div class="at${rj ? ' rj' : ''}" data-a="ir" data-k="${k}"${sub ? ` data-sub="${sub}"` : ''}><i class="ti ${ic} ic"></i><span>${esc(txt)}</span><span class="n">${num}</span></div>`;
     const lista = [
-      panico ? item('ti-alert-triangle', 'Alertas de pánico activas', panico, 'pagos', 'emerg', true) : '',
+      panico ? item('ti-alert-triangle', 'Alertas de pánico activas', panico, 'sos', '', true) : '',
       sol ? item('ti-cash', 'Solicitudes de pago por revisar', sol, 'pagos', 'pend') : '',
       cta ? item('ti-id', 'Cuentas por verificar', cta, 'pagos', 'cta') : '',
       abiertos ? item('ti-message-report', 'Reclamos abiertos', abiertos, 'reclamos') : '',

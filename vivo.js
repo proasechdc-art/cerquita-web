@@ -47,7 +47,17 @@
   // ================= COMERCIOS EN VIVO =================
   async function vivo(el) {
     const ls = await rpc('admin_stores_list');
-    el.innerHTML = `<div class="card"><label>Elige un comercio</label><select id="vvSel" style="width:100%;max-width:420px"><option value="">Selecciona un comercio de la lista…</option>${ls.map((s) => `<option value="${s.id}"${st.sel.vivo === s.id ? ' selected' : ''}>${esc(s.name)}${s.is_open ? '' : ' (cerrado)'}</option>`).join('')}</select></div><div id="vvBody"></div>`;
+    const geo = await rpc('admin_geo_filters');
+    const byId = Object.fromEntries(ls.map((s) => [s.id, s]));
+    let dep0 = '', ciu0 = '';
+    if (st.sel.vivo) geo.forEach((d) => d.ciudades.forEach((c) => { if (c.stores.some((s) => s.id === st.sel.vivo)) { dep0 = d.department; ciu0 = c.id; } }));
+    if (!dep0 && geo.length === 1) { dep0 = geo[0].department; if (geo[0].ciudades.length === 1) ciu0 = geo[0].ciudades[0].id; }
+    const opt = (v, t, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(t)}</option>`;
+    el.innerHTML = `<div class="card" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end"><div><label>Departamento</label><select id="vvDep" style="min-width:210px"></select></div><div><label>Ciudad</label><select id="vvCiu" style="min-width:210px"></select></div><div><label>Comercio</label><select id="vvSel" style="min-width:270px"></select></div></div><div id="vvBody"></div>`;
+    const fillDep = () => { $('#vvDep').innerHTML = opt('', 'Elige un departamento…', !dep0) + geo.map((d) => opt(d.department, d.department + ' (' + d.ciudades.reduce((a, c) => a + c.stores.length, 0) + ')', d.department === dep0)).join(''); };
+    const fillCiu = () => { const d = geo.find((x) => x.department === $('#vvDep').value); $('#vvCiu').innerHTML = opt('', d ? 'Elige una ciudad…' : 'Primero elige el departamento', !ciu0) + (d ? d.ciudades.map((c) => opt(c.id, c.name + ' (' + c.stores.length + ')', c.id === ciu0)).join('') : ''); $('#vvCiu').disabled = !d; };
+    const fillSt = () => { const d = geo.find((x) => x.department === $('#vvDep').value); const c = d && d.ciudades.find((x) => x.id === $('#vvCiu').value); $('#vvSel').innerHTML = opt('', c ? 'Elige un comercio…' : 'Primero elige la ciudad', !st.sel.vivo) + (c ? c.stores.map((s) => opt(s.id, s.name + (byId[s.id] && !byId[s.id].is_open ? ' (cerrado)' : ''), s.id === st.sel.vivo)).join('') : ''); $('#vvSel').disabled = !c; };
+    fillDep(); fillCiu(); fillSt();
     const pintar = async () => {
       const id = $('#vvSel').value; st.sel.vivo = id; const b = $('#vvBody');
       if (st.timer) { clearInterval(st.timer); st.timer = null; }
@@ -66,18 +76,29 @@
       };
       await refrescar(); st.timer = setInterval(refrescar, 10000);
     };
+    $('#vvDep').onchange = () => { ciu0 = ''; st.sel.vivo = ''; fillCiu(); fillSt(); pintar(); };
+    $('#vvCiu').onchange = () => { st.sel.vivo = ''; fillSt(); pintar(); };
     $('#vvSel').onchange = pintar; pintar();
   }
 
   // ================= EMERGENCIAS SOS =================
   async function sos(el) {
-    const ls = await rpc('admin_panic_list');
+    let ls = await rpc('admin_panic_list', { p_archived: !!st.verArch });
+    if (st.verArch) { const dia = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }); ls = ls.filter((a) => (!st.d1 || dia(a.created_at) >= st.d1) && (!st.d2 || dia(a.created_at) <= st.d2)); }
+    const nAt = ls.filter((a) => a.status !== 'ACTIVA').length;
     const act = ls.filter((x) => x.status === 'ACTIVA');
     if (!st.sel.sos || !ls.some((x) => x.id === st.sel.sos)) st.sel.sos = (act[0] || ls[0] || {}).id || '';
     const x = ls.find((a) => a.id === st.sel.sos);
-    el.innerHTML = (act.length ? `<div class="card" style="background:#D32F2F;color:#fff;font-weight:800">🚨 ${act.length} emergencia(s) SOS activa(s). La alarma suena en el panel mientras haya alguna sin atender.</div>` : '<div class="card mut">No hay emergencias activas.</div>') +
+    const barraArch = `<div class="card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${st.verArch
+      ? `<b>Emergencias archivadas (${ls.length})</b> <label class="mut">Desde <input type="date" id="ssD1" value="${st.d1 || ''}"></label> <label class="mut">Hasta <input type="date" id="ssD2" value="${st.d2 || ''}"></label> <button class="gr" id="ssVol">← Volver a las emergencias</button>`
+      : `<button id="ssArchAll"${nAt ? '' : ' disabled'}>Archivar todas las atendidas (${nAt})</button> <button class="gr" id="ssVerArch">Ver archivadas</button> <span class="mut">Archivar solo las esconde de esta lista, no se borra nada.</span>`}</div>`;
+    el.innerHTML = barraArch + (act.length ? `<div class="card" style="background:#D32F2F;color:#fff;font-weight:800">🚨 ${act.length} emergencia(s) SOS activa(s). La alarma suena en el panel mientras haya alguna sin atender.</div>` : '<div class="card mut">No hay emergencias activas.</div>') +
       `<div class="card"><label>Emergencia</label><select id="ssSel" style="width:100%;max-width:520px">${ls.map((a) => `<option value="${a.id}"${a.id === st.sel.sos ? ' selected' : ''}>${a.status === 'ACTIVA' ? '🚨 ACTIVA' : a.status === 'ATENDIDA' ? 'Atendida' : 'Falsa alarma'} · ${a.kind === 'repartidor' ? 'Repartidor' : 'Comercio'}: ${esc(a.person_name || a.store_name || '')} · ${bogota(a.created_at)}</option>`).join('')}</select></div><div id="ssBody"></div>`;
     $('#ssSel').onchange = () => { st.sel.sos = $('#ssSel').value; parar(); sos(el); };
+    if ($('#ssArchAll')) $('#ssArchAll').onclick = async () => { if (!confirm('¿Archivar las ' + nAt + ' emergencias atendidas o falsas? Las activas no se tocan y nada se borra.')) return; try { await rpc('admin_panic_archive', { p_ids: null }); parar(); sos(el); } catch (e) { alert(e.message || e); } };
+    if ($('#ssVerArch')) $('#ssVerArch').onclick = () => { st.verArch = true; st.sel.sos = ''; parar(); sos(el); };
+    if ($('#ssVol')) $('#ssVol').onclick = () => { st.verArch = false; st.sel.sos = ''; parar(); sos(el); };
+    if ($('#ssD1')) { $('#ssD1').onchange = () => { st.d1 = $('#ssD1').value; st.sel.sos = ''; parar(); sos(el); }; $('#ssD2').onchange = () => { st.d2 = $('#ssD2').value; st.sel.sos = ''; parar(); sos(el); }; }
     const b = $('#ssBody'); if (!x) { b.innerHTML = ''; return; }
     const quien = x.person_name || x.store_name || '', tipo = x.kind === 'repartidor' ? 'REPARTIDOR' : 'COMERCIO';
     const msg = 'EMERGENCIA Cerquita. ' + tipo + ': ' + quien + '.' + (x.address ? ' Lugar: ' + [x.address, x.barrio].filter(Boolean).join(' · ') + '.' : '') + (x.lat != null ? ' Ubicación: https://www.google.com/maps?q=' + x.lat + ',' + x.lng + ' (coordenadas ' + (+x.lat).toFixed(5) + ', ' + (+x.lng).toFixed(5) + ').' : '');
@@ -91,7 +112,7 @@
           <a class="btn" style="background:#D32F2F;text-decoration:none" href="tel:123">📞 Llamar al 123</a>${x.cuadrante ? ` <a class="btn s" style="text-decoration:none" href="tel:${esc(x.cuadrante.phone)}">Llamar al cuadrante (${esc(x.cuadrante.name)})</a>` : ''}
           <a class="btn" style="background:#F26B21;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Enviar ubicación por WhatsApp</a> <button class="gr" id="ssCopy">Copiar mensaje con coordenadas</button>
           ${x.lat != null ? ` <a class="btn s" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${x.lat},${x.lng}">Abrir en Google Maps</a>` : ''}</div>
-          <button id="ssOk">Marcar como atendida</button> <button class="gr" id="ssFa">Falsa alarma</button>` : `<div class="card mut">Estado: ${x.status === 'ATENDIDA' ? 'Atendida' : 'Falsa alarma'}${x.note ? ' · ' + esc(x.note) : ''}</div>`}</div></div>`;
+          <button id="ssOk">Marcar como atendida</button> <button class="gr" id="ssFa">Falsa alarma</button>` : `<div class="card mut">Estado: ${x.status === 'ATENDIDA' ? 'Atendida' : 'Falsa alarma'}${x.note ? ' · ' + esc(x.note) : ''}<div style="margin-top:8px"><button class="gr" id="ssArch">${st.verArch ? 'Sacar del archivo' : 'Archivar esta emergencia'}</button></div></div>`}</div></div>`;
     mapa('ssMap', [{ lat: x.lat, lng: x.lng, color: '#D32F2F', txt: '🆘 ' + esc(quien) }]);
     // chat en vivo
     const pintarChat = async () => {
@@ -107,6 +128,7 @@
     if ($('#ssCopy')) $('#ssCopy').onclick = () => { navigator.clipboard.writeText(msg).then(() => alert('Mensaje copiado. Pégalo donde lo necesites.')); };
     const cerrar = async (falsa) => { const n = prompt(falsa ? 'Nota (opcional)' : '¿Qué se hizo? (nota opcional)') || ''; const { error } = await sb.rpc('panic_resolve', { p_id: x.id, p_note: n, p_false: falsa }); if (error) return alert(error.message); parar(); sos(el); };
     if ($('#ssOk')) { $('#ssOk').onclick = () => cerrar(false); $('#ssFa').onclick = () => cerrar(true); }
+    if ($('#ssArch')) $('#ssArch').onclick = async () => { try { await rpc(st.verArch ? 'admin_panic_unarchive' : 'admin_panic_archive', { p_ids: [x.id] }); st.sel.sos = ''; parar(); sos(el); } catch (e) { alert(e.message || e); } };
     st.timer = setInterval(async () => { const nl = await rpc('admin_panic_list'); const nx = nl.find((a) => a.id === x.id); if (nx && nx.lat != null) mapa('ssMap', [{ lat: nx.lat, lng: nx.lng, color: '#D32F2F', txt: '🆘 ' + esc(quien) }]); }, 10000);
   }
 
@@ -137,7 +159,16 @@
     const F = d.findings || [];
     el.innerHTML = `<div class="card"><b>${F.length ? '⚠ ' + F.length + ' problema(s) encontrado(s)' : '✔ Todo en orden'}</b><div class="mut">Se revisa sola cada 5 minutos · última revisión ${d.last_run ? hace(d.last_run) : 'aún no'} · <b>nunca corrige nada sin tu aprobación</b>.</div><div style="margin-top:8px"><button id="auRev">Revisar ahora</button></div><p class="mut" style="margin-bottom:0">Revisa: pedidos atascados, pagos sin confirmar, comercios que no responden, alertas SOS sin atender y tareas automáticas que fallan. Las correcciones disponibles son operativas. Los errores de código se detectan aquí pero se corrigen con una nueva versión de la app.</p></div>` +
       F.map((f) => `<div class="card" style="border-left:6px solid #F26B21"><b>${esc(f.title)}</b><table style="margin-top:6px"><tr><td style="width:150px"><b>Qué pasó</b></td><td>${esc(f.what)}</td></tr><tr><td><b>Dónde</b></td><td>${esc(f.where_txt || '')}</td></tr><tr><td><b>Solución propuesta</b></td><td>${esc(f.proposal || '')}</td></tr></table><div style="margin-top:8px">${f.fix_action ? `<button data-ap="${f.id}">Aprobar y corregir</button> ` : '<span class="mut">Requiere tu revisión · </span>'}<button class="gr" data-ig="${f.id}">Ignorar</button></div></div>`).join('');
-    $('#auRev').onclick = async () => { $('#auRev').disabled = true; await rpc('admin_health_scan_now'); auto(el); };
+    $('#auRev').onclick = async () => {
+      const b = $('#auRev'); b.disabled = true; b.textContent = 'Revisando…';
+      try {
+        const n = await rpc('admin_health_scan_now');
+        await auto(el);
+        const m = document.createElement('div'); m.className = 'card'; m.style.cssText = 'background:#E8F7EE;font-weight:700';
+        m.textContent = '✔ Revisión terminada a las ' + new Date().toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ': ' + (n ? n + ' problema(s) nuevo(s) encontrado(s).' : 'no se encontró nada nuevo.');
+        el.prepend(m);
+      } catch (e) { b.disabled = false; b.textContent = 'Revisar ahora'; alert('No se pudo revisar: ' + (e.message || e)); }
+    };
     el.querySelectorAll('[data-ap]').forEach((b) => b.onclick = async () => { if (!confirm('¿Aprobar y aplicar esta corrección?')) return; const { error } = await sb.rpc('admin_health_apply', { p_id: b.dataset.ap, p_ignore: false }); if (error) return alert(error.message); auto(el); });
     el.querySelectorAll('[data-ig]').forEach((b) => b.onclick = async () => { const { error } = await sb.rpc('admin_health_apply', { p_id: b.dataset.ig, p_ignore: true }); if (error) return alert(error.message); auto(el); });
   }
