@@ -137,7 +137,7 @@ ${c.status !== 'OPEN' ? `<p class="mut">Reembolso ${money(c.refund_amount)} · a
     if (error) throw error;
     return `<h2>Ajustes</h2><div class="card"><h3 style="margin-top:0">Tarifas, domicilio por distancia, recargos y reglas de pagos</h3>
 <p class="mut">Comisión a comercios y repartidores, mínimos por región, kilómetros, recargos (nocturno, hora pico, festivo, lluvia) y reglas para reclamar dinero se editan ahora en un solo lugar.</p>
-<button data-a="irTarifas">Abrir Pagos y emergencias › Ajustes</button></div>
+<button data-a="irTarifas">Abrir Pagos › Ajustes</button></div>
 <div class="card"><h3 style="margin-top:0">Reglas de cancelación</h3><div class="fila">
 <div><label>Minutos para que el comercio acepte</label><input id="s-acc" type="number" value="${esc(f.accept_timeout_minutes)}"></div>
 <div><label>Minutos para completar el pago</label><input id="s-pay" type="number" value="${esc(f.payment_timeout_minutes)}"></div>
@@ -165,7 +165,7 @@ ${await seguridadCard()}
   },
 };
 const ICONOS = { resumen: 'ti-layout-dashboard', pedidos: 'ti-shopping-cart', dinero: 'ti-coin', pagos: 'ti-wallet', metricas: 'ti-chart-bar', reclamos: 'ti-message-report', gente: 'ti-users', ajustes: 'ti-settings', auditoria: 'ti-shield-check' };
-const TABS = [['resumen', 'Resumen'], ['pedidos', 'Pedidos'], ['dinero', 'Dinero'], ['pagos', 'Pagos y emergencias'], ['metricas', 'Métricas'], ['reclamos', 'Reclamos'], ['gente', 'Usuarios y comercios'], ['ajustes', 'Ajustes'], ['auditoria', 'Auditoría']];
+const TABS = [['resumen', 'Resumen'], ['pedidos', 'Pedidos'], ['dinero', 'Dinero'], ['pagos', 'Pagos'], ['metricas', 'Métricas'], ['reclamos', 'Reclamos'], ['gente', 'Usuarios y comercios'], ['ajustes', 'Ajustes'], ['auditoria', 'Auditoría']];
 
 function irA(k) { cargar(k); }
 async function seguridadCard() {
