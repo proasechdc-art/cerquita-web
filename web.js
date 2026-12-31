@@ -2,7 +2,7 @@
 (function () {
   const K = 'web';
   const IMGS = [['logo', 'Logo'], ['banner', 'Banner principal'], ['afiche', 'Afiche']];
-  const TXT = [['titulo', 'Título principal'], ['subtitulo', 'Texto de portada'], ['telefono', 'WhatsApp (10 dígitos)'], ['play', 'Enlace de Google Play'], ['zonas', 'Zonas de cobertura'], ['horario', 'Horario de atención'], ['instagram', 'Enlace de Instagram'], ['facebook', 'Enlace de Facebook'], ['tiktok', 'Enlace de TikTok']];
+  const TXT = [['titulo', 'Título principal'], ['subtitulo', 'Texto de portada'], ['telefono', 'WhatsApp (10 dígitos)'], ['play', 'Enlace de Google Play'], ['zonas', 'Zonas de cobertura'], ['horario', 'Horario de atención'], ['instagram', 'Enlace de Instagram'], ['facebook', 'Enlace de Facebook'], ['tiktok', 'Enlace de TikTok'], ['youtube', 'Enlace de YouTube']];
   let D = {};
   const e = (s) => String(s || '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 
