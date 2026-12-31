@@ -24,12 +24,14 @@
     return { url: sb.storage.from('web').getPublicUrl(path).data.publicUrl, path, video: file.type.startsWith('video/') };
   }
 
+  const media = (v, titulo, tipos) => `<div class="card"><h3 style="margin-top:0">${titulo}</h3><input id="wcap${+v}" placeholder="Descripción (opcional)" maxlength="100"><input type="file" data-wgal="${+v}" accept="${tipos}">
+<div class="chips">${(D.galeria || []).map((m, i) => !!m.video === v ? `<div class="chip">${e(m.texto) || 'Sin descripción'} <button class="rj" data-wdel="${i}">Quitar</button></div>` : '').join('')}</div></div>`;
+
   VISTAS[K] = async () => {
     await leer();
     return `<h2>Página web</h2><p class="mut">Los cambios se ven al recargar la página pública.</p>
 <div class="card"><h3 style="margin-top:0">Logo e imágenes</h3>${IMGS.map(([k, t]) => `<p><b>${t}</b><br>${D[k] ? `<img src="${e(D[k])}" alt="" style="max-height:90px;max-width:100%">` : '<span class="mut">Se usa la imagen original</span>'}<input type="file" accept="image/jpeg,image/png,image/webp" data-wimg="${k}"></p>`).join('')}</div>
-<div class="card"><h3 style="margin-top:0">Galería de fotos y videos</h3><input id="wcap" placeholder="Descripción (opcional)" maxlength="100"><input type="file" id="wgal" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm">
-<div class="chips">${(D.galeria || []).map((m, i) => `<div class="chip">${m.video ? '🎬' : '🖼️'} ${e(m.texto) || 'Sin descripción'} <button class="rj" data-wdel="${i}">Quitar</button></div>`).join('')}</div></div>
+${media(true, '🎬 Videos (MP4 o WEBM, máx. 50 MB)', 'video/mp4,video/webm')}${media(false, '🖼️ Fotos (JPG, PNG o WEBP)', 'image/jpeg,image/png,image/webp')}
 <div class="card"><h3 style="margin-top:0">Textos y contacto</h3>${TXT.map(([k, t]) => `<label>${t}<input data-wt="${k}" value="${e(D[k])}"></label>`).join('')}<button id="wsave">Guardar textos</button></div>`;
   };
 
@@ -43,8 +45,9 @@
     if (t.dataset.wimg) {
       if (!f.type.startsWith('image/')) return aviso('Aquí solo van imágenes', true);
       hacerWeb(async () => { D[t.dataset.wimg] = (await subir(f)).url; }, 'Imagen actualizada');
-    } else if (t.id === 'wgal') {
-      const texto = $('#wcap').value.trim();
+    } else if (t.dataset.wgal) {
+      if (f.type.startsWith('video/') !== (t.dataset.wgal === '1')) return aviso('Ese archivo va en la otra sección', true);
+      const texto = $('#wcap' + t.dataset.wgal).value.trim();
       hacerWeb(async () => { D.galeria = [...(D.galeria || []), { ...(await subir(f)), texto }]; }, 'Agregado a la galería');
     }
   });
