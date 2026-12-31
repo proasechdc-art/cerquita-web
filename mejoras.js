@@ -176,10 +176,10 @@ ${P.arch ? '' : `<div class="card" style="display:flex;gap:8px;flex-wrap:wrap;al
     const nav = document.getElementById('tabs');
     if (nav && nav.children.length && !nav.querySelector('[data-t="ciudades"]')) {
       const a = document.createElement('a'); a.dataset.t = 'ciudades';
-      a.innerHTML = '<i class="ti ti-map-pin ic"></i><span>Ciudades</span>';
+      a.innerHTML = '<i class="ti ti-map-pin ic"></i><span>Municipios</span>';
       a.onclick = () => window.cargar('ciudades');
       const ref = nav.querySelector('[data-t="ajustes"]'); nav.insertBefore(a, ref);
     }
-    VISTAS.ciudades = async () => '<h2>Ciudades</h2><div id="ciuBox"><p class="mut">Cargando…</p></div>';
+    VISTAS.ciudades = async () => '<h2>Municipios</h2><div id="ciuBox"><p class="mut">Cargando…</p></div>';
   })();
 })();
