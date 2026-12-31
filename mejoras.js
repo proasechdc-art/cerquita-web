@@ -167,4 +167,19 @@ ${P.arch ? '' : `<div class="card" style="display:flex;gap:8px;flex-wrap:wrap;al
 </div>
 <div id="auTabla"><p class="mut">Cargando…</p></div>`;
   };
+  // ======================= CIUDADES (pestaña propia) =======================
+  (function () {
+    const i = TABS.findIndex((t) => t[0] === 'ajustes');
+    if (!TABS.some((x) => x[0] === 'ciudades')) TABS.splice(i < 0 ? TABS.length : i, 0, ['ciudades', 'Ciudades']);
+    ICONOS.ciudades = 'ti-map-pin';
+    // Si el menú ya se dibujó antes de cargar este archivo, se agrega el enlace a mano.
+    const nav = document.getElementById('tabs');
+    if (nav && nav.children.length && !nav.querySelector('[data-t="ciudades"]')) {
+      const a = document.createElement('a'); a.dataset.t = 'ciudades';
+      a.innerHTML = '<i class="ti ti-map-pin ic"></i><span>Ciudades</span>';
+      a.onclick = () => window.cargar('ciudades');
+      const ref = nav.querySelector('[data-t="ajustes"]'); nav.insertBefore(a, ref);
+    }
+    VISTAS.ciudades = async () => '<h2>Ciudades</h2><div id="ciuBox"><p class="mut">Cargando…</p></div>';
+  })();
 })();

@@ -136,8 +136,8 @@ ${c.status !== 'OPEN' ? `<p class="mut">Reembolso ${money(c.refund_amount)} · a
     const { data: f, error } = await sb.from('finance_settings').select('*').eq('id', 1).maybeSingle();
     if (error) throw error;
     return `<h2>Ajustes</h2><div class="card"><h3 style="margin-top:0">Tarifas, domicilio por distancia, recargos y reglas de pagos</h3>
-<p class="mut">Comisión a comercios y repartidores, mínimos por región, kilómetros, recargos (nocturno, hora pico, festivo, lluvia) y reglas para reclamar dinero se editan ahora en un solo lugar.</p>
-<button data-a="irTarifas">Abrir Pagos › Ajustes</button></div>
+<p class="mut">Todo lo que es plata (comisiones, domicilio, recargos y reglas para reclamar dinero) está en Pagos.</p>
+<button data-a="irTarifas">Abrir Pagos › Tarifas y reglas</button></div>
 <div class="card"><h3 style="margin-top:0">Reglas de cancelación</h3><div class="fila">
 <div><label>Minutos para que el comercio acepte</label><input id="s-acc" type="number" value="${esc(f.accept_timeout_minutes)}"></div>
 <div><label>Minutos para completar el pago</label><input id="s-pay" type="number" value="${esc(f.payment_timeout_minutes)}"></div>
@@ -154,7 +154,8 @@ ${await seguridadCard()}
 <label>3. Contraseña nueva <span class="mut">(déjala vacía si no la quieres cambiar)</span></label><input id="c-n1" type="password" autocomplete="new-password">
 <button data-a="cuentaCambiar" style="margin-top:10px">Guardar cambios</button></div>
 <div id="cuentaRes"></div>
-</div>`;
+</div>
+<div id="ajExtra" style="margin-top:14px"></div>`;
   },
   async auditoria() {
     const { data, error } = await sb.from('audit_log').select('*').order('id', { ascending: false }).limit(200);
@@ -178,7 +179,7 @@ async function cargar(k) {
   tabActual = k;
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.dataset.t === k));
   const v = $('#vista'); v.innerHTML = '<p class="mut">Cargando…</p>';
-  try { v.innerHTML = await VISTAS[k](); if (k === 'pagos') { PagosAdmin.bind(); PagosAdmin.init(); } } catch (e) { v.innerHTML = `<p class="err">${esc(e.message || e)}</p>`; }
+  try { v.innerHTML = await VISTAS[k](); if (k === 'pagos') { PagosAdmin.bind(); PagosAdmin.init(); } else if (k === 'ajustes') { PagosAdmin.mount('ajExtra', ['sello', 'puntos', 'cuadrantes'], true, []); } else if (k === 'ciudades') { PagosAdmin.mount('ciuBox', ['ciudades'], false); } } catch (e) { v.innerHTML = `<p class="err">${esc(e.message || e)}</p>`; }
 }
 async function hacer(p, ok) {
   try { await p; aviso(ok); await cargar(tabActual); } catch (e) { aviso(e.message || String(e), true); }
